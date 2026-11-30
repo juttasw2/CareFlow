@@ -1,0 +1,7 @@
+node_modules/
+dist/
+client/public/js/
+test-results/
+playwright-report/
+.env
+*.log
