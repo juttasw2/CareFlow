@@ -1,166 +1,241 @@
-# Technical Design – CareFlow Prototype
+# Design – CareFlow Release 1
 
-Refines the A1 architecture (Figure 5) into an implementable design for the selected requirements (see [system-overview.md](system-overview.md)).
+Refines A1 section 5 (system architecture) into the components, interfaces and decisions of the prototype. Requirement IDs refer to [requirements/](requirements/).
 
 ## Architecture
 
-CareFlow follows the n-tier web architecture of lecture L9: web client (browser), web server (Node.js + Express), application services, data tier. The A1 services are kept as separate TypeScript classes inside one Node.js process (a *modular monolith*); they can later be split into separate services behind the API gateway without changing their interfaces.
+CareFlow is a client-server web application that runs only inside the hospital network. Nurses, doctors and administrators use the web app in a browser on ward tablets, phones and PCs. The simulated monitors send their readings through the same HTTPS API a real monitor would use. The server is one Node.js application in TypeScript.
+
+### Deployment diagram (A1 Figure 6, revised)
+
+Revised after the A1 feedback: the web server and the services are shown *inside* the Node.js application, and the database is reached only through the data access layer.
 
 ```mermaid
-flowchart TB
-  subgraph Client["Web client (browser) – client/src"]
-    UI["Role-based views<br/>patient · nurse · physician · admin · engineer · DPO"]
+flowchart LR
+  subgraph clients["Clients «device»"]
+    tablet["Ward tablet «browser»<br/>CareFlow web app (React)"]
+    phone["Doctor's phone «browser»<br/>CareFlow web app"]
+    pc["Administrator PC «browser»<br/>CareFlow web app"]
   end
-  subgraph Server["Node.js / Express – server/src"]
-    API["REST API /api/*<br/>routes/api.ts"]
-    MW["Session auth + role check<br/>middleware/auth.ts"]
-    subgraph Services["Application services – services/"]
-      SCH["SchedulingService (C1)"]
-      DEV["DeviceService (C2)"]
-      MON["MonitoringService (C2)"]
-      EHR["EhrService (C3)"]
-      TRF["TransferService (C3)"]
-      NOT["NotificationService (C3-F3)"]
-      ACC["AccessControlService (C4)"]
-      AUD["AuditService (C4-F5)"]
-      POR["PortalService (C4)"]
+  sim["Monitor simulator «device»<br/>(24 bedside monitors)"]
+
+  subgraph hospital["Hospital server «device» – hospital network"]
+    proxy["Reverse proxy «execution environment»<br/>TLS termination (HTTPS)"]
+    subgraph node["Node.js 24 «execution environment»"]
+      subgraph app["CareFlow application «artifact» (server/src)"]
+        subgraph web["Web server (Express)"]
+          api["REST API<br/>http/routes.ts"]
+          push["Push channel (WebSocket)<br/>http/push.ts"]
+          auth["Sessions, idle timeout,<br/>role checks<br/>http/app.ts, session.ts"]
+          static["Web app files<br/>dist/client"]
+        end
+        subgraph services["Services (services/)"]
+          scoring["Scoring and alarms"]
+          sched["Escalation scheduler<br/>(every 30 s)"]
+          handover["Handover and report"]
+          access["Accounts and access log"]
+        end
+        dal["Data access layer<br/>data/store.ts, data/db.ts"]
+      end
     end
-    JOBS["Background jobs<br/>escalation 5 s · reminders/maintenance 60 s"]
+    db[("SQLite database file «artifact»<br/>data/careflow.db")]
   end
-  subgraph Data["Data tier – data/"]
-    DA["DataAccess interface"]
-    MEM["InMemoryDataAccess (prototype)"]
-    PG["PostgreSQL implementation (planned)"]
-  end
-  GW["Device gateway (simulated)<br/>simulator.ts"]
-  UI -- "HTTPS / JSON (fetch)" --> API
-  API --> MW --> Services
-  GW -- "POST /api/device-data<br/>x-device-key" --> API
-  Services --> DA
-  DA -.-> MEM
-  DA -.-> PG
-  JOBS --> MON
-  JOBS --> SCH
-  JOBS --> DEV
+
+  tablet -- "HTTPS + WSS" --> proxy
+  phone -- "HTTPS + WSS" --> proxy
+  pc -- "HTTPS" --> proxy
+  sim -- "HTTPS, API key" --> proxy
+  proxy -- "HTTP (localhost)" --> web
+  web --> services
+  services --> dal
+  dal -- "SQL (node:sqlite, in process)" --> db
 ```
 
-### Mapping to the A1 architecture (Figure 5)
+| Element | Responsibility | Requirements |
+| --- | --- | --- |
+| Ward tablet (browser) | Dashboard, alarms with sound, observations, trends, handover, ward report | C1-F2, C1-F4, C1-F6, C2-F1 to C2-F3, C2-F5, C3-F1 to C3-F4 |
+| Doctor's phone (browser) | Escalated alarms, trends, closing alarms (layout for small screens) | C1-F6, C2-F1, C2-F4, C2-F5 |
+| Administrator PC (browser) | Accounts, monitors, access log filter and export | C1-F1, C4-F3, C4-F4 |
+| Monitor simulator (`server/src/simulator.ts`) | 24 monitors, five vital signs every 5 s, each with its own API key | C1-F3 |
+| Reverse proxy | TLS for browsers and monitors; the app redirects plain HTTP when `REQUIRE_HTTPS=true` | C5-NF1 |
+| REST API (Express) | Web app and all HTTP endpoints | all |
+| Push channel (WebSocket) | Pushes alarms and "data changed" notices to open pages | C2-F1, C2-F2, C6-NF1 |
+| Sessions and role checks | Sign-in, 15-minute idle timeout, role check on every request and page | C4-F1, C4-F2, C5-NF1 |
+| Scoring and alarms | Validates readings, calculates NEWS2, raises alarms | C1-F3, C1-F5, C2-F2 |
+| Escalation scheduler | Every 30 s: escalates due alarms, marks stale scores incomplete, prepares handovers, flags overdue items | C2-F4, C3-F1, C3-F3 |
+| Handover and report | Summaries, remarks, confirmations, weekly report, CSV | C3-F1 to C3-F4 |
+| Accounts and access log | Users, bcrypt hashes, hash-chained append-only access log | C4-F3, C4-F4, C5-NF2 |
+| Data access layer | The only place with SQL; transactions | C5-NF2 |
+| SQLite database file | All data on the hospital's own server; survives restarts | C5-NF3, C6-NF3 |
 
-| A1 component | Prototype |
-| --- | --- |
-| Patient portal, staff web client, nursing app, ward dashboard | One responsive web client with role-specific views |
-| API gateway | Express app: security headers, JSON parsing, session, routing (`app.ts`) |
-| Identity provider | `AuthService` with bcrypt passwords and server-side sessions (SSO/2FA deferred) |
-| Scheduling / EHR / Monitoring / Device management / Notification / Consent and audit services | Service classes in `server/src/services` |
-| Device gateway per ward | `DeviceSimulator` + `POST /api/device-data` |
-| Integration engine (HL7 FHIR) | Deferred |
-| Clinical database, time-series store, audit log store | `DataAccess` collections; the audit log is an `AppendOnlyLog` |
-
-## Module structure
+### Code structure
 
 ```
+shared/                 used by server and client
+  news2.ts              NEWS2 chart (A1 Table 2), plausible ranges, score calculation
+  time.ts               ward time (Europe/Zurich), shifts, ISO weeks
+  access.ts             which role may open which page (C4-F2)
+  requirements.ts       requirement catalogue shown in the app
+  types.ts              DTOs of the API
 server/src/
-  model/domain.ts        domain model (A1 Figure 3) – framework independent
-  data/data-access.ts    DataAccess + Collection<T> + AppendOnlyLog<T> interfaces
-  data/in-memory.ts      in-memory implementation
-  data/seed.ts           demo hospital (personas and scenarios of A1)
-  services/*.ts          one service per A1 component / requirement category
-  middleware/auth.ts     requireAuth, requireRole
-  routes/api.ts          REST endpoints grouped by C1–C4
-  app.ts                 Express app (createApp) – used by server and tests
-  server.ts              entry point, background jobs, simulator
-  simulator.ts           device gateway simulator for demos
+  model.ts              domain model (A1 Figure 3)
+  data/                 schema, SQLite wrapper, store (data access layer)
+  services/             one service per area; createServices() wires them
+  http/                 Express app, routes with role declarations, sessions, WebSocket push
+  demo/                 story of the scenarios S1–S4 and the story clock
+  simulator.ts          monitor simulator (uses the real API)
+  server.ts             entry point and scheduler
 client/src/
-  api.ts                 typed fetch wrapper
-  dom.ts                 small DOM helpers (no framework)
-  main.ts                login, navigation per role, hash router
-  views/*.ts             one module per area
-tests/unit, tests/integration, tests/e2e
+  lib/                  API client, push channel, router, formatting, preferences
+  ui/                   design system components (tiles, charts, modals)
+  shell/                sidebar, top bar, search, idle lock
+  pages/                one page per route
 ```
 
 ## Domain model
 
-`server/src/model/domain.ts` implements the classes of A1 Figure 3 as TypeScript interfaces: `Patient`, `User` (staff roles as `Role` enum), `Department`, `Ward`, `Bed`, `Case`, `ClinicalNote`, `Order`, `Slot`, `Appointment`, `Operation`, `OperatingRoom`, `MedicalDevice`, `DevicePairing`, `Observation`, `AlarmThreshold`, `Alarm`, `Transfer`, `Consent`, `AuditLogEntry`, `Notification`.
+Implemented in `server/src/model.ts` (types) and `server/src/data/schema.ts` (tables). The admission is the "case" that ties all data of a stay together.
 
-Changes compared with A1 Figure 3:
+```mermaid
+classDiagram
+  direction LR
+  class Patient { patientNumber; familyName; givenName; dateOfBirth; pregnant }
+  class Ward { code; name; beds }
+  class Admission { bed; admittedAt; dischargedAt }
+  class Monitor { serialNumber; type; apiKeyHash; active }
+  class MonitorAssignment { assignedAt; endedAt }
+  class VitalSignReading { parameter; value; measuredAt; receivedAt }
+  class ManualObservation { consciousness; supplementalOxygen; recordedAt }
+  class News2Score { status; total; risk; redScore; calculatedAt }
+  class Alarm { priority; state; raisedAt; acknowledgedAt; escalatedAt; closedAt; closingNote }
+  class Note { text; createdAt }
+  class Handover { fromShift; toShift; completedAt }
+  class HandoverItem { remark; confirmedAt; flaggedAt }
+  class User { username; displayName; role; active }
+  class ShiftCheckIn { shiftKey; checkedInAt }
+  class AccessLogEntry { seq; at; action; what; prevHash; hash }
 
-- `Slot` added: bookable consultation time of a physician (A1 modelled only `Appointment`).
-- `EmergencyAccess` added: the 24 h grant created by break-the-glass (C4-F4).
-- `HealthRecord` is not a separate entity; the record is the set of notes, orders, observations and alarms of a patient.
+  Patient "1" -- "*" Admission
+  Ward "1" -- "*" Admission
+  Admission "1" -- "*" MonitorAssignment
+  Monitor "1" -- "*" MonitorAssignment
+  Admission "1" -- "*" VitalSignReading
+  Admission "1" -- "*" ManualObservation
+  Admission "1" -- "*" News2Score
+  News2Score "1" -- "0..1" Alarm : causes
+  Admission "1" -- "*" Alarm
+  Admission "1" -- "*" Note
+  Handover "1" -- "*" HandoverItem
+  Admission "1" -- "*" HandoverItem
+  User "1" -- "*" ShiftCheckIn
+  User "1" -- "*" AccessLogEntry
+  Patient "0..1" -- "*" AccessLogEntry
+```
 
-## API
+## Alarm state machine (A1 Figure 4)
 
-All endpoints are under `/api`, exchange JSON and require a session unless stated otherwise. Errors return `{ "error": "...", "details": ... }` with status 401, 403, 404, 409 or 422.
+```mermaid
+stateDiagram-v2
+  [*] --> raised : NEWS2 ≥ 5 or red score (C2-F2)
+  raised --> acknowledged : nurse acknowledges (C2-F3)
+  raised --> escalated : 10 min without acknowledgement, or NEWS2 ≥ 7 (C2-F4)
+  escalated --> acknowledged : nurse acknowledges
+  acknowledged --> closed : close with note (C2-F5)
+  escalated --> closed : doctor closes with note (C2-F5)
+  raised --> closed : patient discharged (automatic note)
+  closed --> [*]
+```
 
-| Method and path | Roles | Requirement |
-| --- | --- | --- |
-| `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` | all (login public) | C4-F1 |
-| `GET /notifications`, `POST /notifications/:id/read` | all | C3-F3 |
-| `GET /slots?departmentId&physicianId&from&to` | all | C1-F2 |
-| `GET /appointments`, `POST /appointments` | patient, admin, physician | C1-F3 |
-| `POST /appointments/:id/reschedule`, `DELETE /appointments/:id` | patient (own), admin, physician | C1-F4 |
-| `GET /wards`, `GET /wards/:id/beds` | staff | C1-F7 |
-| `GET /operations`, `POST /operations` | physician, admin | C1-F5 |
-| `GET /operations/:id/proposals`, `POST /operations/:id/schedule` | admin | C1-F6 |
-| `GET /devices`, `POST /devices` | engineer (register), clinical (read) | C2-F1, C2-F6 |
-| `POST /devices/:id/pair`, `POST /devices/:id/unpair` | nurse, physician | C2-F2 |
-| `POST /device-data` | device gateway (header `x-device-key`) | C2-F3 |
-| `GET/PUT /patients/:id/thresholds` | clinical team | C2-F4 |
-| `GET /alarms`, `POST /alarms/:id/acknowledge` | nurse, physician | C2-F5 |
-| `GET /wards/:id/dashboard` | nurse, physician of the ward | C2-F7 |
-| `GET /patients`, `GET /patients/:id`, `POST /patients/:id/notes`, `POST /patients/:id/orders` | clinical (record per C4-F2) | C3-F5 |
-| `GET/POST /transfers`, `POST /transfers/:id/{accept,reject,depart,arrive,cancel}`, `GET /transfers/:id/summary` | nurse, physician | C3-F2, C3-F4 |
-| `POST /patients/:id/emergency-access` | nurse, physician | C4-F4 |
-| `GET/POST /me/consents`, `GET /me/access-log`, `GET /me/export` | patient | C4-F3, C4-F5, C4-F6 |
-| `GET /audit`, `GET /audit/verify`, `GET /audit/report` | DPO | C4-F5 |
-| `POST /simulator/scenario` | clinical, engineer (demo only) | – |
+While an alarm is open, no second alarm is raised for the admission; a rise from medium to high raises its priority (and escalates it). After closing, a new alarm needs a higher risk level or a score that first fell below 5 (clarification of C2-F2, see [traceability.md](traceability.md#deviations-and-clarifications)).
 
-## Alarm sequence (C2-F5)
+## Handover sequence (A1 Figure 5)
 
 ```mermaid
 sequenceDiagram
-  participant D as Device (simulated)
-  participant API as POST /api/device-data
-  participant M as MonitoringService
-  participant DB as DataAccess
-  participant N as NotificationService
-  actor Nurse
-  actor Ph as On-call physician
-  D->>API: reading SpO2 85 (x-device-key)
-  API->>M: ingest(message)
-  M->>DB: store Observation (pairing → patient)
-  M->>M: violation since ≥ delay (30 s)?
-  M->>DB: insert Alarm (open, level 0)
-  M->>N: notify department nurses
-  Nurse->>API: GET /wards/:id/dashboard (every 2 s)
-  alt acknowledged
-    Nurse->>API: POST /alarms/:id/acknowledge
-  else 120 s without acknowledgement
-    Note over M: escalate() runs every 5 s
-    M->>N: notify responsible physician (level 1)
-    N-->>Ph: in-app notification
-  end
+  participant S as Scheduler (30 s)
+  participant H as Handover service
+  actor L as Outgoing nurse (Léa)
+  actor N as Incoming nurse (Nadia)
+  actor A as Head nurse (Andrea)
+  S->>H: generateDue() 30 min before shift end
+  H-->>L: summary per patient: score, trend, alarms, observations, notes (C3-F1)
+  L->>H: remark per patient, ≤ 500 characters (C3-F2)
+  N->>H: check in for the next shift
+  N->>H: confirm takeover per patient (C3-F3)
+  H-->>H: handover completed when all are confirmed
+  S->>H: flagOverdue() 30 min after shift start
+  H-->>A: unconfirmed items on the head nurse's list
 ```
+
+## API
+
+All endpoints are under `/api` and answer JSON. The access column is declared next to each route in `server/src/http/routes.ts`; `tests/integration/rbac.test.ts` calls every route with every role. `public` needs no session; `device` needs the monitor's API key in `x-api-key`.
+
+| Method | Path | Access | Requirement |
+| --- | --- | --- | --- |
+| GET | `/meta` | public | – |
+| POST | `/auth/login` | public | C4-F1 |
+| POST | `/auth/logout` | public | C4-F1 |
+| GET | `/auth/session` | all roles | C4-F1 |
+| POST | `/monitor/readings` | device | C1-F3 |
+| GET | `/ward` | nurse, head nurse, doctor | C2-F1 |
+| GET | `/admissions/:id` | nurse, head nurse, doctor | C1-F6, C2-F1 |
+| GET | `/admissions/:id/trend?hours=6` | nurse, head nurse, doctor | C1-F6 |
+| POST | `/admissions` | nurse, head nurse | C1-F2 |
+| POST | `/admissions/:id/observations` | nurse, head nurse | C1-F4 |
+| POST | `/admissions/:id/notes` | nurse, head nurse, doctor | C3-F1 |
+| POST | `/admissions/:id/discharge` | nurse, head nurse | C1-F2 |
+| PUT | `/admissions/:id/monitor` | nurse, head nurse | C1-F2 |
+| GET | `/monitors/free` | nurse, head nurse | C1-F2 |
+| GET | `/alarms?scope=open\|shift\|mine` | nurse, head nurse, doctor | C2-F2, C2-F4 |
+| POST | `/alarms/:id/acknowledge` | nurse, head nurse | C2-F3 |
+| POST | `/alarms/:id/close` | nurse, head nurse, doctor | C2-F5 |
+| GET | `/shifts` | nurse, head nurse, doctor | C2-F4, C3-F3 |
+| POST | `/shifts/check-in` | nurse, head nurse, doctor | C2-F4, C3-F3 |
+| GET | `/handover?bed=` | nurse, head nurse | C3-F1 |
+| PUT | `/handover/items/:id/remark` | nurse, head nurse | C3-F2 |
+| POST | `/handover/items/:id/confirm` | nurse, head nurse | C3-F3 |
+| GET | `/report?week=2026-W50` | head nurse | C3-F4 |
+| GET | `/report.csv?week=` | head nurse | C3-F4 |
+| GET, POST | `/users` | admin | C4-F3 |
+| PATCH | `/users/:id` | admin | C4-F3 |
+| GET, POST | `/monitors` | admin | C1-F1 |
+| PATCH | `/monitors/:id` | admin | C1-F1 |
+| GET | `/monitors/rejected` | admin | C1-F3 |
+| GET | `/access-log?patientId=&from=&to=` | admin | C4-F4 |
+| GET | `/access-log.csv` | admin | C4-F4 |
+| GET | `/access-log/verify` | admin | C5-NF2 |
+| GET | `/access-log/patients` | admin | C4-F4 |
+| GET | `/demo` | public (demo mode only) | – |
+| POST | `/demo/load`, `/demo/goto`, `/demo/advance`, `/demo/clock` | public (demo mode only) | – |
+
+Errors: `{ "error": "<message for the user>", "code": "<optional>" }` with 400 invalid JSON, 401 not signed in or session expired, 403 role not allowed, 404, 409 conflict with the current state, 422 invalid input, 423 sign-in locked.
+
+**Push channel.** `GET /ws` upgrades to a WebSocket for signed-in users. Messages: `alarm` (raised, priority raised, escalated; not sent to administrators), `changed` with topics (`ward`, `alarms`, `handover`, `admission:<id>`, …, coalesced for 150 ms) and `reload` when the demo sets the story to another moment.
 
 ## Design decisions
 
-| ID | Decision | Reason | Requirement |
+| # | Decision | Reason | Requirements |
 | --- | --- | --- | --- |
-| D1 | Node.js, TypeScript, Express, express-session | Technology recommended in A2 and lecture L9 | – |
-| D2 | Modular monolith: one service class per A1 component | Small team and time frame; keeps A1 component boundaries for a later split | Architecture |
-| D3 | `DataAccess` interface with an in-memory implementation | Runs without database installation; PostgreSQL (`pg`) implementation can be added behind the same interface (L9/W10 `DataAccess` pattern) | NF-R1 (deferred) |
-| D4 | Server-side sessions with 10 min rolling expiry, HttpOnly + SameSite=Strict cookies | Simple and secure for a browser client; no tokens in JavaScript | C4-F1, NF-S1 |
-| D5 | Access decision in one place (`AccessControlService`), called by every record endpoint | Need-to-know rule and break-the-glass must be consistent and auditable | C4-F2, C4-F4 |
-| D6 | Audit log as append-only hash chain (SHA-256) | Tamper evidence without extra infrastructure | C4-F5 |
-| D7 | Booking check and insert without `await` in between | Node.js runs one handler at a time, so the check-and-insert is atomic: no double booking | C1-F3 |
-| D8 | Alarm delay measured on device timestamps; escalation by a periodic job with an injectable clock | Deterministic tests for time rules; buffered values keep their real time | C2-F5, NF-R2 |
-| D9 | Client in plain TypeScript with ES modules, no framework | Follows the L9 examples (DOM, fetch, async/await); small bundle; strict CSP possible (`script-src 'self'`) | NF-S3, NF-P2 |
-| D10 | Dashboard polling every 2 s instead of WebSockets | Meets the 3 s alarm latency (NF-P1) with less complexity | NF-P1 |
-| D11 | Device gateway simulated in-process | Real devices and IEEE 11073 SDC are out of scope (lecture W8: device level out of scope) | C2-F3 |
+| D1 | One Node.js server in TypeScript, shared code between server and client (`shared/`) | Simple to build, run and test for a pilot; the NEWS2 chart exists once and the client shows exactly what the server calculates | – |
+| D2 | **SQLite** (`node:sqlite`, built into Node.js) instead of PostgreSQL | No database server to install for the course; one file on the hospital's server; transactions and triggers are enough for one ward. Moving to PostgreSQL only touches `data/db.ts` and the schema. | C5-NF3, C6-NF3 |
+| D3 | Push over WebSocket, polling only as fallback (30 s, 5 s while disconnected) | Alarm latency under 10 s without loading the server with requests | C2-F1, C6-NF1 |
+| D4 | Timers on the server (scheduler every 30 s) | Alarms escalate even when every tablet is closed | C2-F4, C3-F3 |
+| D5 | Simulator through the real API with per-monitor API keys | Real monitors can replace it without changes on the server | C1-F1, C1-F3 |
+| D6 | Access log as an append-only, hash-chained table (database triggers reject UPDATE and DELETE) | A change made outside the app is detected by "Check integrity" | C4-F4, C5-NF2 |
+| D7 | Automatic page refreshes (header `x-careflow-refresh: 1`) are not logged as views and do not count as activity | Otherwise the log would get an entry every few seconds per patient and an idle tablet would never lock; opening a page or patient is always logged | C4-F1, C4-F4 |
+| D8 | Idle timeout on real time, not on the demo story clock | Moving the story forward during a presentation must not sign everybody out | C4-F1 |
+| D9 | React 19 + Vite for the client, IBM Plex Sans bundled with the app | Component-based UI for design D; no font service, so the browser makes no external calls | C5-NF3 |
+| D10 | Escalation goes to the doctor checked in for the current shift; without one, the alarm is escalated without a doctor, a banner warns the nurses, and the first doctor who checks in receives it | The ward has one doctor on duty per shift (S2) | C2-F4 |
+| D11 | Demo mode with a story clock and a presentation mode at `/present` (all off with `CAREFLOW_DEMO=off`). Each step sets the ward to a story minute by replaying the night through the real services, and the clock then stands still. The app is shown in device frames of its own origin; each frame names its persona in the header `x-careflow-as` | The scenarios S1–S4 happen at night and over two days; a frozen clock keeps the screen stable while the presenters talk, and the frames show the nurse's tablet and the doctor's phone side by side. Only in demo mode may pages be framed (`X-Frame-Options: SAMEORIGIN`) and does the header count; otherwise `DENY` and sign-in as usual | – |
+| D12 | Identical consecutive scores are stored once (with `lastCalculatedAt`) | 24 monitors every 5 s would otherwise store 17 000 identical scores per hour | C6-NF2 |
 
-## Testing approach
+## Testing
 
-- **Unit tests** (`tests/unit`): services with a seeded in-memory store and a test clock.
-- **Integration tests** (`tests/integration`): HTTP API with supertest, including NF-P1, NF-P2 and security headers.
-- **End-to-end tests** (`tests/e2e`): Playwright in Chromium for scenarios S1, S3, S4, S5.
-- **CI**: GitHub Actions runs type checks, all tests and `npm audit` on every push and pull request.
+| Level | Tool | Location | What |
+| --- | --- | --- | --- |
+| Unit | Node.js test runner + tsx | `tests/unit/` | NEWS2 chart and boundaries, alarms, handover, report, readings, sign-in, access log, admissions; services on an in-memory database with a manual clock |
+| Integration | Node.js test runner + supertest | `tests/integration/` | HTTP API per requirement, every route × every role, non-functional requirements with measurements |
+| End-to-end | Playwright (Chromium) | `tests/e2e/` | Scenarios S1–S4 in the real web app, each scene loaded through the demo API |
+
+CI (`.github/workflows/ci.yml`) runs type checks, all tests, the build and `npm audit` on every push and pull request.

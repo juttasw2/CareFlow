@@ -1,84 +1,142 @@
 import { expect, test, type Page } from "@playwright/test";
 
-/** End-to-end tests of the A1 scenarios S1, S3, S4 and S5 through the web UI. */
+/** Scenarios S1 to S4 of the specification in the real web app, each scene loaded through the demo API; then the presentation mode. */
 
-async function login(page: Page, username: string) {
-  await page.goto("/");
+const PASSWORD = "careflow";
+
+async function signIn(page: Page, username: string) {
+  await page.goto("/login");
   await page.getByLabel("User name").fill(username);
-  await page.getByLabel("Password").fill("careflow");
-  await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).not.toHaveURL(/\/login/);
 }
 
-test("S1: patient books a follow-up consultation and sees it in the list", async ({ page }) => {
-  await login(page, "anna.keller");
-  await expect(page.getByRole("heading", { name: "My appointments" })).toBeVisible();
-  const before = await page.locator(".list-item").count();
-  await page.locator(".slot").first().click();
-  await page.getByRole("button", { name: "Confirm booking" }).click();
-  await expect(page.getByText("Appointment booked")).toBeVisible();
-  await expect(page.locator(".list-item")).toHaveCount(before + 1);
+async function scene(page: Page, id: "S1" | "S2" | "S3" | "S4") {
+  const res = await page.request.post("/api/demo/load", { data: { scene: id } });
+  expect(res.ok()).toBeTruthy();
+}
+
+async function advance(page: Page, minutes: number) {
+  const res = await page.request.post("/api/demo/advance", { data: { minutes } });
+  expect(res.ok()).toBeTruthy();
+}
+
+async function signOut(page: Page) {
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/login/);
+}
+
+test("S1 admission: Léa admits Paul Rochat to bed 7 and his NEWS2 appears", async ({ page }) => {
+  await signIn(page, "lea.fontaine");
+  await scene(page, "S1");
+  await page.goto("/ward");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Bed 7,/ })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Admit patient" }).click();
+  await page.getByRole("button", { name: "Use scenario S1 data" }).click();
+  await expect(page.getByLabel("Patient number")).toHaveValue("2041873");
+  await page.getByRole("button", { name: "Admit and start monitoring" }).click();
+
+  // The simulator sends MON-07 readings every 5 seconds; the tile shows a score within seconds.
+  await expect(page.getByRole("button", { name: /^Bed 7, .*Rochat.*, NEWS2 \d+$/i })).toBeVisible({ timeout: 20_000 });
 });
 
-test("S3: nurse sees a critical alarm on the ward dashboard and acknowledges it", async ({ page, request }) => {
-  const t0 = Date.now() - 40_000;
-  for (const t of [t0, t0 + 35_000]) {
-    const res = await request.post("/api/device-data", {
-      headers: { "x-device-key": "e2e-key" },
-      data: { serialNo: "MON-1001", timestamp: new Date(t).toISOString(), readings: [{ vitalSign: "spo2", value: 84 }] },
-    });
-    expect(res.status()).toBe(202);
+test("S2 alarm and escalation: nobody acknowledges, Dr. Weber is alerted and closes the alarm with a note", async ({ page }) => {
+  await signIn(page, "jonas.weber");
+  await expect(page).toHaveURL(/\/escalations/);
+  await scene(page, "S2");
+  await advance(page, 1);
+  // Paul deteriorates at 02:40; wait for the simulator's reading to raise the alarm.
+  await expect.poll(async () => {
+    const alarms = await (await page.request.get("/api/alarms?scope=open")).json();
+    return alarms.some((a: { bed: number; state: string }) => a.bed === 7 && a.state === "raised");
+  }, { timeout: 20_000 }).toBe(true);
+
+  await advance(page, 10);
+  await page.goto("/escalations");
+  const card = page.locator(".esc-card").filter({ hasText: /Rochat/i });
+  await expect(card).toBeVisible();
+  await card.getByRole("button", { name: "Close with note" }).click();
+  await page.getByLabel("What was done? (required)").fill("Furosemide 40 mg IV, oxygen 2 l/min. Breathing easier.");
+  await page.getByRole("button", { name: "Close alarm" }).click();
+  await expect(page.getByText("Alarm closed, bed 7")).toBeVisible();
+  await expect(card).toHaveCount(0);
+});
+
+test("S3 handover: Léa adds a remark, Nadia confirms every patient", async ({ page }) => {
+  await signIn(page, "lea.fontaine");
+  await scene(page, "S3");
+  await page.goto("/handover");
+  const paul = page.locator(".ho-item").filter({ hasText: /Rochat/i });
+  await paul.getByPlaceholder("What should the next nurse know?").fill("Diuretic given at 02:55; check weight and fluid balance.");
+  await paul.getByRole("button", { name: "Save remark" }).click();
+  await expect(page.getByText("Remark saved, bed 7")).toBeVisible();
+  await signOut(page);
+
+  await signIn(page, "nadia.rossier");
+  await page.goto("/handover");
+  await expect(paul).toContainText("Diuretic given at 02:55");
+  const confirm = page.getByRole("button", { name: "Confirm takeover" });
+  const n = await confirm.count();
+  expect(n).toBeGreaterThan(0);
+  for (let i = 0; i < n; i++) {
+    await confirm.first().click();
+    await expect(confirm).toHaveCount(n - i - 1);
   }
-  await login(page, "sarah.rossi");
-  await expect(page.getByRole("heading", { name: "Ward monitoring" })).toBeVisible();
-  await expect(page.getByText("1 open alarm")).toBeVisible();
-  const card = page.getByRole("article", { name: /Bed 12, Peter Graf/ });
-  await expect(card.getByText(/HIGH · SpO₂ 84/)).toBeVisible();
-  await card.getByRole("button", { name: "Acknowledge" }).click();
-  await expect(page.getByText("No open alarms.")).toBeVisible();
+  await expect(page.getByText("Handover completed")).toBeVisible();
 });
 
-test("S5: nurse of another department needs break-the-glass; restricted section stays hidden", async ({ page }) => {
-  await login(page, "lea.fischer");
-  await page.goto("/#/patient/p-anna");
-  await expect(page.getByRole("heading", { name: "Emergency access (break-the-glass)" })).toBeVisible();
-  await page.getByLabel("Reason").selectOption({ index: 1 });
-  await page.getByLabel("Details (required)").fill("Found unresponsive in waiting area");
-  await page.getByRole("button", { name: "Open record in emergency" }).click();
-  await expect(page.getByRole("heading", { name: "Anna Keller" })).toBeVisible();
-  await expect(page.getByText("Emergency access – logged")).toBeVisible();
-  await expect(page.getByText(/restricted these sections: psychiatry/)).toBeVisible();
+test("S4 data protection request: Thomas lists and exports who opened Paul's data", async ({ page }) => {
+  await signIn(page, "thomas.brunner");
+  await scene(page, "S4");
+  await page.goto("/admin/access-log");
+  const select = page.getByLabel("Patient", { exact: true });
+  const option = select.locator("option", { hasText: /Rochat/i });
+  await select.selectOption({ value: (await option.getAttribute("value"))! });
+  await expect(page.locator("tbody tr").first()).toContainText(/Rochat/i);
+  await expect(page.locator("tbody")).toContainText("Léa Fontaine");
+  await expect(page.locator("tbody")).toContainText("Jonas Weber");
 
-  await page.getByRole("button", { name: "Log out" }).click();
-  await login(page, "thomas.frei");
-  await expect(page.getByText(/1\s+emergency accesses/)).toBeVisible();
-  await page.getByRole("button", { name: "Verify hash chain" }).click();
-  await expect(page.getByText(/Chain valid/)).toBeVisible();
+  await page.getByRole("button", { name: "Check integrity" }).click();
+  await expect(page.getByText(/Hash chain intact: \d+ entries/)).toBeVisible();
+
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Export CSV" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("careflow-access-log.csv");
 });
 
-test("S4: transfer from the emergency department to cardiology", async ({ browser }) => {
-  const ed = await browser.newPage();
-  await login(ed, "nina.huber");
-  await ed.goto("/#/patient/p-maria");
-  await ed.getByText("Request transfer to another department").click();
-  await ed.getByLabel("Transfer to").selectOption({ label: "Cardiology" });
-  await ed.getByLabel("Reason").fill("NSTEMI confirmed, cardiology care");
-  await ed.getByRole("button", { name: "Request transfer" }).click();
-  await expect(ed.getByRole("heading", { name: "Patient transfers" })).toBeVisible();
+test("C4-F2 a nurse cannot open administration pages", async ({ page }) => {
+  await signIn(page, "lea.fontaine");
+  const res = await page.goto("/admin/users");
+  expect(res?.status()).toBe(403);
+  await expect(page.getByText("Access denied")).toBeVisible();
+});
 
-  const cardio = await browser.newPage();
-  await login(cardio, "sarah.rossi");
-  await cardio.goto("/#/transfers");
-  await cardio.getByRole("button", { name: "Review and accept" }).click();
-  await expect(cardio.getByText("Suspected NSTEMI")).toBeVisible();
-  await cardio.getByRole("button", { name: "Accept and reserve bed" }).click();
-  await expect(cardio.getByText("Transfer accepted. Bed reserved.")).toBeVisible();
+test("Presentation: a live step shows the app in persona frames at a still story moment", async ({ page }) => {
+  await page.goto("/present#6"); // S2, 02:51: Paul's alarm was escalated to Dr. Weber at 02:50
+  await expect(page.getByText("10 minutes without a reaction")).toBeVisible();
+  const tablet = page.frameLocator('iframe[name="careflow:lea.fontaine:tablet"]');
+  const phone = page.frameLocator('iframe[name="careflow:jonas.weber:phone"]');
+  await expect(tablet.getByText("ROCHAT, Paul").first()).toBeVisible({ timeout: 20_000 });
+  await expect(tablet.getByText("Escalated to doctor 02:50")).toBeVisible();
+  await expect(phone.getByRole("heading", { name: "Escalations" })).toBeVisible();
+  await expect(phone.getByText("ROCHAT, Paul").first()).toBeVisible();
+  const demo = await (await page.request.get("/api/demo")).json();
+  expect(demo).toMatchObject({ minute: 171, running: false });
 
-  await ed.reload();
-  await ed.getByRole("button", { name: "Patient leaves ward" }).click();
-  await expect(ed.getByText(/Unpaired: MON-1002/)).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(page).toHaveURL(/#7$/);
+  await expect(page.getByText("Handover, patient by patient")).toBeVisible();
+});
 
-  await cardio.reload();
-  await cardio.getByRole("button", { name: "Confirm arrival" }).click();
-  await expect(cardio.getByText("Arrival confirmed")).toBeVisible();
+test("Presentation: the code slides show the real source", async ({ page }) => {
+  await page.goto("/present#10");
+  await expect(page.getByText("server/src/services/alarms.ts")).toBeVisible();
+  await expect(page.locator(".code-block").last()).toContainText("escalateDue(): number");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByText("tests/unit/alarms.test.ts")).toBeVisible();
+  await expect(page.locator(".spec-card")).toContainText("10:00 and 10:30 minutes");
 });

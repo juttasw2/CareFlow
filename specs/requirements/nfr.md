@@ -1,38 +1,54 @@
-# Non-Functional Requirements
+# Non-functional requirements – C5 Security and Privacy, C6 Performance and Reliability
 
-Each NFR has a measurable acceptance criterion. The column *Prototype test* gives the scaled test used in A2; results are in [../traceability.md](../traceability.md).
+<!-- The requirement blocks match shared/requirements.ts, which the app shows on its Requirements page. Change both together. -->
 
-## Performance
+Source: A1 specification v0.4, section 4. Every acceptance criterion is measured by an automated test in `tests/integration/nfr.test.ts`; the test prints the measured values (alarm latency, response times).
 
-| ID | Name | Acceptance criterion (A1) | Prototype test |
-| --- | --- | --- | --- |
-| NF-P1 | Alarm latency | 99 % of high-priority alarms appear on the nurse's screen within 3 s after the delay expires, with 500 connected devices | Integration test: 497 paired devices send data, then the alarm-triggering message; time until the dashboard API returns the alarm < 3 s. The UI polls every 2 s. |
-| NF-P2 | Interactive response time | 95 % of 10,000 requests within 2 s with 300 concurrent users | Integration test: 1,000 slot searches from 50 concurrent clients, p95 < 2 s (in-memory data set: 90 slots, 4 patients) |
+Legal basis: vital signs and clinical notes are health data, which the revised FADP (in force since 1 September 2023) treats as sensitive personal data. Patients may ask which data is processed about them (Article 25 FADP); staff are bound by professional secrecy (Article 321 Swiss Criminal Code).
 
-## Reliability
+## C5-NF1 – Protected Passwords and Connections
 
-| ID | Name | Acceptance criterion (A1) | Prototype |
-| --- | --- | --- | --- |
-| NF-R1 | Availability 99.9 % | ≤ 44 min downtime per month | Deferred (single in-memory instance). Health endpoint `/health` for monitoring is provided. |
-| NF-R2 | No data loss on network failure | Gateway buffers 15 min; RPO ≤ 5 min | Deferred (simulated gateway, in-memory store). Messages carry their own timestamp so buffered values keep the correct time. |
+- **Description:** Passwords are stored only as salted hashes, and all connections between browsers, monitors and the server are encrypted.
+- **Acceptance criteria:** 100% of stored passwords are bcrypt hashes with cost factor ≥ 10. 100% of plain HTTP requests are refused or redirected to HTTPS. 0 passwords and 0 vital sign values in plain text in the server logs.
+- **Verified by:** `tests/integration/nfr.test.ts › C5-NF1`
+- **Status:** partly implemented
+- **Note:** Bcrypt and the HTTPS redirect are implemented; TLS itself is terminated by the hospital's reverse proxy, which the prototype does not include.
 
-## Security
+## C5-NF2 – Complete Access Logging
 
-| ID | Name | Acceptance criterion (A1) | Prototype |
-| --- | --- | --- | --- |
-| NF-S1 | Encryption | TLS 1.3 everywhere; AES-256 at rest | Partial: Secure cookies configurable (`SECURE_COOKIES=true`); TLS terminated by a reverse proxy in production; passwords bcrypt-hashed. Encryption at rest deferred. |
-| NF-S2 | Data residency | All data in Swiss data centres | Deployment constraint, not testable in the prototype. |
-| NF-S3 | Security testing | 0 open critical/high findings | Partial: security headers (CSP, X-Frame-Options, nosniff), no internals in error responses, input validation, `npm audit` in CI. |
+- **Description:** Every view or change of patient data is logged, and log entries cannot be changed or deleted through the application.
+- **Acceptance criteria:** In a scripted test with 100 views and changes by all four roles, 100 of 100 actions appear in the access log. 0 API endpoints allow editing or deleting a log entry.
+- **Scenarios:** S4
+- **Verified by:** `tests/integration/nfr.test.ts › C5-NF2`; `tests/unit/access-log.test.ts › append-only`
+- **Status:** implemented
 
-## Usability
+## C5-NF3 – Data Minimisation and Local Hosting
 
-| ID | Name | Acceptance criterion (A1) | Prototype |
-| --- | --- | --- | --- |
-| NF-U1 | Ease of use | SUS ≥ 75; 90 % of test patients book without help in 3 min | E2E test books an appointment in 2 clicks after login. SUS test with users planned for the presentation week. |
-| NF-U2 | Accessibility | WCAG 2.1 AA | Partial: semantic HTML, labelled form fields, keyboard focus, live regions for alarms and messages, contrast-checked colours, reduced-motion support. Full audit and 4 languages deferred (English only). |
+- **Description:** CareFlow keeps only the patient data needed for monitoring and handover: no diagnoses, insurance or contact data. All data is stored on the hospital's own servers.
+- **Acceptance criteria:** The patient table contains no fields other than those in the domain model. In a one-hour run there are 0 calls to external services.
+- **Verified by:** `tests/integration/nfr.test.ts › C5-NF3`
+- **Status:** implemented
+- **Note:** Fonts are bundled with the app instead of loaded from a font service, so the browser makes no external calls either.
 
-## Interoperability
+## C6-NF1 – Alarm Latency
 
-| ID | Name | Acceptance criterion (A1) | Prototype |
-| --- | --- | --- | --- |
-| NF-I1 | Standard interfaces | HL7 FHIR R4, IEEE 11073 SDC | Deferred. The device-data endpoint uses a simplified JSON message modelled on a FHIR Observation. |
+- **Description:** Time between a reading that violates the alarm threshold arriving at the server and the alarm appearing on the dashboard.
+- **Acceptance criteria:** With 24 simulated monitors and 50 threshold violations, at least 95% of alarms appear within 10 seconds and none takes more than 20 seconds.
+- **Scenarios:** S2
+- **Verified by:** `tests/integration/nfr.test.ts › C6-NF1`
+- **Status:** implemented
+
+## C6-NF2 – Response Time under Load
+
+- **Description:** Pages stay responsive on a ward tablet while all monitors of the ward are sending.
+- **Acceptance criteria:** With 24 monitors sending 5 parameters every 5 seconds, the dashboard, trend and handover load within 2 seconds in 19 of 20 tests with 24 occupied beds and 24 hours of data. 0 readings rejected due to load.
+- **Verified by:** `tests/integration/nfr.test.ts › C6-NF2`
+- **Status:** implemented
+
+## C6-NF3 – Availability and No Data Loss
+
+- **Description:** CareFlow is available continuously during the pilot and loses no stored data when the server restarts.
+- **Acceptance criteria:** After a restart, 100% of readings, alarms and handover items stored before are available, and the server answers within 60 seconds.
+- **Verified by:** `tests/integration/nfr.test.ts › C6-NF3`
+- **Status:** implemented
+- **Note:** Data is kept in an SQLite file instead of PostgreSQL (see design decision D2); the 99.5% monthly availability can only be measured in the pilot.

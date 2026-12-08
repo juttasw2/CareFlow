@@ -1,7 +1,11 @@
 node_modules/
 dist/
-client/public/js/
 test-results/
 playwright-report/
 .env
 *.log
+data/
+*.db
+*.db-wal
+*.db-shm
+CareFlow-presentation.pdf

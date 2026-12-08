@@ -1,81 +1,94 @@
 # Task Planning
 
-Increments follow the requirement categories. Each task names the specification it implements; the AI assistant received the task and the linked Markdown files as context. Owners: fill in the team member responsible (every member must commit code, see A2).
+Increments follow the requirement categories of A1 v0.4. Each task names the specification it implements; the AI assistant received the task together with the linked Markdown files as context (specification-driven development). Owners: fill in the team member responsible (A2 asks every member to commit code).
 
-Status: ✅ done · 🔄 in progress · ⏳ open · ⏸ deferred
+Status: ✅ done · 🔄 in progress · ⏳ open
 
-## Increment 0 – Setup
-
-| # | Task | Spec | Owner | Status |
-| --- | --- | --- | --- | --- |
-| 0.1 | Repository, branch rules, README, .gitignore | A2 | | ✅ |
-| 0.2 | Node.js + TypeScript project (server and client tsconfig) | design.md D1 | | ✅ |
-| 0.3 | Domain model from A1 Figure 3 | design.md "Domain model" | | ✅ |
-| 0.4 | DataAccess interface, in-memory store, seed data with personas | design.md D3 | | ✅ |
-| 0.5 | GitHub Actions CI (typecheck, unit, integration, e2e, audit) | design.md "Testing" | | ✅ |
-
-## Increment 1 – Security foundation (C4)
+## Increment 0 – Foundation
 
 | # | Task | Spec | Owner | Status |
 | --- | --- | --- | --- | --- |
-| 1.1 | Login/logout, sessions with 10 min idle timeout | C4-F1 | | ✅ |
-| 1.2 | Role checks and treatment-team rule | C4-F2 | | ✅ |
-| 1.3 | Audit service with hash chain, verify, report | C4-F5 | | ✅ |
-| 1.4 | Break-the-glass with notification | C4-F4 | | ✅ |
-| 1.5 | Consent versions and restricted sections | C4-F3 | | ✅ |
-| 1.6 | Patient export and own access log | C4-F6, C4-F5 | | ✅ |
-| 1.7 | Second factor (TOTP) | C4-F1 | | ⏸ |
+| 0.1 | Branch `redesign`; project with shared, server and client TypeScript configs | design.md D1 | | ✅ |
+| 0.2 | Domain model and SQLite schema (admission as the case) | design.md "Domain model", D2 | | ✅ |
+| 0.3 | Data access layer with transactions; append-only access log table | design.md D6 | | ✅ |
+| 0.4 | Services wired by `createServices`, manual clock for tests | design.md "Code structure" | | ✅ |
+| 0.5 | Express app, route declarations with roles, sessions, WebSocket push | design.md "API", D3 | | ✅ |
+| 0.6 | CI on Node.js 24: type checks, tests, build, Playwright, audit | design.md "Testing" | | ✅ |
 
-## Increment 2 – Scheduling (C1)
-
-| # | Task | Spec | Owner | Status |
-| --- | --- | --- | --- | --- |
-| 2.1 | Slot search | C1-F2 | | ✅ |
-| 2.2 | Booking with conflict handling and alternatives | C1-F3 | | ✅ |
-| 2.3 | Cancel and reschedule with 24 h rule | C1-F4 | | ✅ |
-| 2.4 | Operation request and OR proposals / confirmation | C1-F5, C1-F6 | | ✅ |
-| 2.5 | Bed overview | C1-F7 | | ✅ |
-| 2.6 | Patient registration UI | C1-F1 | | ⏸ |
-| 2.7 | Bulk rescheduling for absent physicians, emergency displacement | C1-F4, C1-F6 | | ⏸ |
-
-## Increment 3 – Smart equipment and monitoring (C2)
+## Increment 1 – Monitoring and scoring (C1)
 
 | # | Task | Spec | Owner | Status |
 | --- | --- | --- | --- | --- |
-| 3.1 | Device registry and status | C2-F1, C2-F6 | | ✅ |
-| 3.2 | Pairing rules | C2-F2 | | ✅ |
-| 3.3 | Device-data endpoint with validation | C2-F3 | | ✅ |
-| 3.4 | Thresholds (defaults + patient-specific) | C2-F4 | | ✅ |
-| 3.5 | Alarm delay, escalation job, acknowledgement | C2-F5 | | ✅ |
-| 3.6 | Ward dashboard with trends | C2-F7 | | ✅ |
-| 3.7 | Device simulator for demos | design.md D11 | | ✅ |
+| 1.1 | NEWS2 chart, rounding, red score, incomplete and not-applicable scores | C1-F5 | | ✅ |
+| 1.2 | Monitor registration with API key shown once; deactivation | C1-F1 | | ✅ |
+| 1.3 | Reading endpoint with validation, plausible ranges, rejected-readings log | C1-F3 | | ✅ |
+| 1.4 | Admission with monitor assignment; discharge; change monitor | C1-F2 | | ✅ |
+| 1.5 | Manual observations with recalculation | C1-F4 | | ✅ |
+| 1.6 | Trend API with time buckets; trend chart and vital-sign charts | C1-F6 | | ✅ |
+| 1.7 | Monitor simulator through the real API | design.md D5 | | ✅ |
 
-## Increment 4 – Records and transfers (C3)
-
-| # | Task | Spec | Owner | Status |
-| --- | --- | --- | --- | --- |
-| 4.1 | Patient list and record view, notes, orders | C3-F5 | | ✅ |
-| 4.2 | Transfer state machine with bed reservation and device unpairing | C3-F2 | | ✅ |
-| 4.3 | Transfer summary with mandatory-field check | C3-F4 | | ✅ |
-| 4.4 | In-app notifications and reminders | C3-F3 | | ✅ |
-| 4.5 | General inter-department work list | C3-F1 | | ⏸ |
-| 4.6 | Document exchange with GP / EPR | C3-F6 | | ⏸ |
-
-## Increment 5 – Verification
+## Increment 2 – Alarms and escalation (C2)
 
 | # | Task | Spec | Owner | Status |
 | --- | --- | --- | --- | --- |
-| 5.1 | Unit tests per service | all FRs | | ✅ |
-| 5.2 | Integration tests incl. NF-P1, NF-P2, NF-S | nfr.md | | ✅ |
-| 5.3 | E2E tests for S1, S3, S4, S5 | system-overview.md | | ✅ |
-| 5.4 | Traceability matrix and deviations | traceability.md | | ✅ |
-| 5.5 | Usability test with 5 users (SUS) | NF-U1 | | ⏳ |
-| 5.6 | Presentation and demo script | A2 | | ⏳ |
+| 2.1 | Ward dashboard: tiles sorted by score, colour bands, list view, free beds | C2-F1 | | ✅ |
+| 2.2 | Raise alarm, priority, one open alarm per admission, suppression rule | C2-F2 | | ✅ |
+| 2.3 | Acknowledge; alarm sound and notifications in the browser | C2-F3 | | ✅ |
+| 2.4 | Shift check-in; escalation scheduler; doctor's phone view | C2-F4, design.md D4, D10 | | ✅ |
+| 2.5 | Close with required note; alarm history | C2-F5 | | ✅ |
 
-## Demo script (presentation, about 6 min)
+## Increment 3 – Handover and reporting (C3)
 
-1. `anna.keller`: book a follow-up (S1), show the access log and consent page.
-2. `sarah.rossi`: ward dashboard; choose "SpO₂ drop" for Peter Graf; after about 30 s the alarm appears; acknowledge it (S3).
-3. `marco.bianchi`: Operations → "Find OR slot" for the pacemaker implantation → confirm (S2).
-4. `nina.huber` → Maria Lopez → request transfer; `sarah.rossi` accepts, `nina.huber` confirms departure, `sarah.rossi` confirms arrival (S4).
-5. `lea.fischer` opens Anna Keller → break-the-glass; `thomas.frei` sees it in the report and verifies the hash chain (S5).
+| # | Task | Spec | Owner | Status |
+| --- | --- | --- | --- | --- |
+| 3.1 | Handover summary 30 min before shift end | C3-F1 | | ✅ |
+| 3.2 | Remarks of the outgoing nurse | C3-F2 | | ✅ |
+| 3.3 | Confirmation by the incoming nurse; overdue list for the head nurse | C3-F3 | | ✅ |
+| 3.4 | Weekly ward report with CSV export | C3-F4 | | ✅ |
+
+## Increment 4 – Accounts and access (C4, C5)
+
+| # | Task | Spec | Owner | Status |
+| --- | --- | --- | --- | --- |
+| 4.1 | Sign-in with lockout, generic message, 15-minute idle lock | C4-F1, design.md D8 | | ✅ |
+| 4.2 | Role checks on every route and page; "Access denied" page | C4-F2 | | ✅ |
+| 4.3 | User administration | C4-F3 | | ✅ |
+| 4.4 | Access log: filter, integrity check, CSV for the data protection officer | C4-F4, C5-NF2 | | ✅ |
+| 4.5 | Security headers, CSP, HTTPS enforcement option, bundled fonts | C5-NF1, C5-NF3 | | ✅ |
+
+## Increment 5 – Design D and demo
+
+| # | Task | Spec | Owner | Status |
+| --- | --- | --- | --- | --- |
+| 5.1 | Design D ("Product") token system and components in React | `CareFlow design directions.pdf` | | ✅ |
+| 5.2 | Shell: sidebar per role, top bar, search (Ctrl K), toasts | – | | ✅ |
+| 5.3 | Requirement ID tags on every screen and a Requirements page | traceability.md | | ✅ |
+| 5.4 | Story of scenarios S1–S4 and the story clock | design.md D11 | | ✅ |
+| 5.5 | Presentation mode: slides, live steps with a frozen story clock, persona frames | design.md D11 | | ✅ |
+| 5.5 | Responsive layouts for the doctor's phone and print styles | C2-F4, C3-F1 | | ✅ |
+
+## Increment 6 – Verification
+
+| # | Task | Spec | Owner | Status |
+| --- | --- | --- | --- | --- |
+| 6.1 | Unit tests per service (128) | all FRs | | ✅ |
+| 6.2 | Integration tests: API, every route × every role, NFR measurements, presentation mode (42) | nfr.md | | ✅ |
+| 6.3 | End-to-end tests S1–S4 and presentation mode (7) | system-overview.md | | ✅ |
+| 6.4 | Traceability, deviations, feedback on A1 | traceability.md | | ✅ |
+| 6.5 | Review of the branch by the team; merge into `main` | – | | ⏳ |
+| 6.6 | Presentation and live demo | A2 | | ⏳ |
+
+## Presentation script (about 12 minutes)
+
+Open `/present` on the presenting laptop (full screen with **F**) and move with the arrow keys or a remote. The story clock stands still on each step; *Live* hints say what to click. The A2 assignment asks for an introduction, a live demonstration, selected code excerpts and a conclusion including the use of AI.
+
+| Steps | Who talks | What to show | Time |
+| --- | --- | --- | --- |
+| 1–3 Introduction | Jelmar | Title, problem and goal, NEWS2 | 2 min |
+| 4 S1 | Jutta | Léa's tablet: *Admit patient* → *Use scenario S1 data* → *Admit and start monitoring*; Paul's NEWS2 1 appears | 1.5 min |
+| 5–6 S2 | Jelmar | Tablet and phone side by side. 02:40: NEWS2 2 → 6, alarm. 02:50: escalated; on the phone *Open patient* for the trend, back, *Close with note* | 2.5 min |
+| 7–8 S3, S4 | Jutta | Nadia confirms Paul's handover; Thomas filters the access log by Paul, *Check integrity*, *Export CSV* | 2 min |
+| 9–11 How it is built | Jelmar | Architecture; alarm rule and escalation timer in code; C2-F4 from spec to test | 2.5 min |
+| 12–14 Results | Jutta | Test results, use of AI, questions | 1.5 min |
+
+Who talks when is a suggestion; swap as you like. Both of you must be able to explain any part, questions can go to anyone. If a question comes up, the app stays usable: **≡** → *Open the app*.

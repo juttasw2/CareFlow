@@ -1,61 +1,64 @@
-import bcrypt from "bcryptjs";
-import { DomainError, type User } from "../model/domain";
-import type { DataAccess } from "../data/data-access";
-import { AccessControlService } from "./access-control";
-import { AuditService } from "./audit-service";
-import { createContext, type ServiceContext } from "./context";
-import { DeviceService } from "./device-service";
-import { EhrService } from "./ehr-service";
-import { MonitoringService } from "./monitoring-service";
-import { NotificationService } from "./notification-service";
-import { PortalService } from "./portal-service";
-import { SchedulingService } from "./scheduling-service";
-import { TransferService } from "./transfer-service";
+import { Db } from "../data/db";
+import { Store } from "../data/store";
+import { AccessLogService } from "./access-log";
+import { AdmissionService } from "./admissions";
+import { AlarmService } from "./alarms";
+import { AuthService } from "./auth";
+import { createContext, type Clock, type ServiceContext } from "./context";
+import { HandoverService } from "./handover";
+import { MonitorService } from "./monitors";
+import { ReportService } from "./report";
+import { ScoringService } from "./scoring";
+import { ShiftService } from "./shifts";
+import { WardService } from "./ward";
 
-const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", 8);
-
-/** C4-F1 Authenticate user (password step; the second factor is deferred, see traceability.md). */
-export class AuthService {
-  constructor(private readonly ctx: ServiceContext, private readonly audit: AuditService) {}
-
-  login(username: string, password: string): User {
-    const user = this.ctx.db.users.find((u) => u.username === String(username ?? "").trim().toLowerCase())[0];
-    // Compare against a dummy hash for unknown users so response times do not reveal valid user names.
-    const ok = bcrypt.compareSync(String(password ?? ""), user?.passwordHash ?? DUMMY_HASH);
-    if (!user || !ok) throw new DomainError(401, "User name or password is wrong.");
-    this.audit.log(user, "login", "session");
-    return user;
-  }
-}
-
-/** All application services, wired once per server instance (composition root). */
+/** One service per component of the A1 architecture (Table 3). */
 export interface Services {
   ctx: ServiceContext;
-  audit: AuditService;
-  access: AccessControlService;
-  notifications: NotificationService;
   auth: AuthService;
-  scheduling: SchedulingService;
-  devices: DeviceService;
-  monitoring: MonitoringService;
-  ehr: EhrService;
-  transfers: TransferService;
-  portal: PortalService;
+  accessLog: AccessLogService;
+  shifts: ShiftService;
+  monitors: MonitorService;
+  admissions: AdmissionService;
+  scoring: ScoringService;
+  alarms: AlarmService;
+  ward: WardService;
+  handover: HandoverService;
+  report: ReportService;
+  /** Background work of the escalation scheduler (A1 Table 3), run every 30 seconds. */
+  tick(): void;
 }
 
-export function createServices(db: DataAccess, now?: () => Date): Services {
-  const ctx = createContext(db, now);
-  const audit = new AuditService(ctx);
-  const notifications = new NotificationService(ctx);
-  const access = new AccessControlService(ctx, audit);
-  const devices = new DeviceService(ctx, audit, notifications);
-  const monitoring = new MonitoringService(ctx, devices, notifications, audit);
-  return {
-    ctx, audit, access, notifications, devices, monitoring,
-    auth: new AuthService(ctx, audit),
-    scheduling: new SchedulingService(ctx, audit, notifications),
-    ehr: new EhrService(ctx, access, audit, monitoring),
-    transfers: new TransferService(ctx, access, devices, notifications, audit),
-    portal: new PortalService(ctx, audit),
+export function createServices(db: Db, clock: Clock): Services {
+  const ctx = createContext(new Store(db), clock);
+  let alarms: AlarmService | undefined;
+  const shifts = new ShiftService(ctx, (doctorId, shiftKey) => alarms?.routeUnassigned(doctorId, shiftKey));
+  alarms = new AlarmService(ctx, shifts);
+  const scoring = new ScoringService(ctx, alarms);
+  const handover = new HandoverService(ctx, shifts);
+  const services: Services = {
+    ctx,
+    auth: new AuthService(ctx),
+    accessLog: new AccessLogService(ctx),
+    shifts,
+    monitors: new MonitorService(ctx),
+    admissions: new AdmissionService(ctx, scoring),
+    scoring,
+    alarms,
+    ward: new WardService(ctx, shifts),
+    handover,
+    report: new ReportService(ctx, handover),
+    tick() {
+      ctx.store.tx(() => {
+        scoring.recalculateStale();
+        alarms!.escalateDue();
+        handover.generateDue();
+        handover.flagOverdue();
+      });
+    },
   };
+  return services;
 }
+
+/** Interval of the scheduler; with it, escalations arrive between 10:00 and 10:30 minutes (C2-F4). */
+export const TICK_SECONDS = 30;

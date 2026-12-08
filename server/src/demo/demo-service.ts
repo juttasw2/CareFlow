@@ -1,0 +1,143 @@
+import { formatTime } from "../../../shared/time";
+import type { DemoDto } from "../../../shared/types";
+import { DomainError } from "../model";
+import type { SystemClock } from "../services/context";
+import type { Services } from "../services";
+import { buildStory, SCENES, STORY_RANGE, storyDay, storyMinute, storyTime } from "./scenes";
+import { demoApiKey, PATIENT_BY_NUMBER, PATIENTS, readingsAt, vitalsAt } from "./story";
+
+export interface MonitorFeed {
+  apiKey: string;
+  readings: ReturnType<typeof readingsAt>;
+}
+
+/**
+ * Story engine of the demo and presentation mode: sets the ward to any moment of the story
+ * (a scenario S1 to S4 or a presentation step), keeps the story clock still there, and tells the simulator which
+ * vital signs each monitor measures. Not available when CAREFLOW_DEMO=off.
+ */
+export class DemoService {
+  constructor(private readonly services: Services, private readonly clock: SystemClock, private readonly onReload: (reason: string) => void) {}
+
+  private get store() {
+    return this.services.ctx.store;
+  }
+
+  /**
+   * Restores the story where it was before the restart; time stays stopped unless it was running.
+   * An empty database gets scenario S2.
+   */
+  start() {
+    const meta = this.store.meta;
+    if (!meta.get("story_day")) {
+      this.load("S2");
+      return;
+    }
+    const frozen = meta.get("clock_frozen_at");
+    if (frozen) this.clock.freezeAt(new Date(frozen));
+    else this.clock.setOffset(Number(meta.get("clock_offset_ms") ?? 0));
+  }
+
+  load(scene: string): DemoDto {
+    const s = SCENES.find((x) => x.id === scene);
+    if (!s) throw new DomainError(404, "Unknown scenario.");
+    return this.goto(s.minute, s.id);
+  }
+
+  /**
+   * Sets the ward to its state at a story minute (minutes from 00:00 of the story day) by replaying
+   * the night through the real services, and stops the story clock there (presentation mode).
+   */
+  goto(minute: number, scene: string | null = null): DemoDto {
+    if (!Number.isFinite(minute) || minute < STORY_RANGE.min || minute > STORY_RANGE.max) {
+      throw new DomainError(422, `Choose a story minute from ${STORY_RANGE.min} to ${STORY_RANGE.max}.`);
+    }
+    const day = storyDay(new Date());
+    buildStory(this.services, this.clock, minute, day);
+    this.store.meta.set("story_day", day);
+    this.store.meta.set("scene", scene ?? SCENES.filter((x) => x.minute <= minute).at(-1)?.id ?? "S1");
+    this.persistClock();
+    this.onReload(`Story set to ${formatTime(this.clock.now())}`);
+    this.services.ctx.events.emit("changed", ["ward", "alarms", "handover", "shift", "monitors", "clock"]);
+    return this.status();
+  }
+
+  advance(minutes: number): DemoDto {
+    if (!Number.isFinite(minutes) || minutes <= 0 || minutes > 240) throw new DomainError(422, "Move the clock forward by 1 to 240 minutes.");
+    this.clock.advance(minutes * 60_000);
+    this.persistClock();
+    this.services.tick(); // escalations due now are sent at once instead of within 30 s
+    this.services.ctx.events.emit("changed", ["ward", "alarms", "handover", "shift", "clock"]);
+    return this.status();
+  }
+
+  /** Lets story time run with real time, or stops it (the default: time moves only when the presenter moves it). */
+  setRunning(running: boolean): DemoDto {
+    if (running && this.clock.isFrozen) this.clock.setNow(this.clock.now());
+    if (!running && !this.clock.isFrozen) this.clock.freezeAt(this.clock.now());
+    this.persistClock();
+    this.services.ctx.events.emit("changed", ["clock"]);
+    return this.status();
+  }
+
+  private persistClock() {
+    this.store.meta.set("clock_offset_ms", String(this.clock.offset));
+    this.store.meta.set("clock_frozen_at", this.clock.isFrozen ? this.clock.now().toISOString() : "");
+  }
+
+  /** Admission ids of the story patients, so the presentation can open a patient's page. */
+  private admissionIds(): Record<string, string> {
+    const out: Record<string, string> = {};
+    for (const p of PATIENTS) {
+      const patient = this.store.patients.byNumber(p.patientNumber);
+      if (!patient) continue;
+      const adms = this.store.admissions.forPatient(patient.id);
+      const last = adms.at(-1);
+      if (last) out[p.key] = last.id;
+    }
+    return out;
+  }
+
+  status(): DemoDto {
+    const day = this.store.meta.get("story_day") ?? storyDay(new Date());
+    const now = this.clock.now();
+    return {
+      enabled: true,
+      now: now.toISOString(),
+      minute: Math.round(storyMinute(day, now) * 10) / 10,
+      running: !this.clock.isFrozen,
+      scene: this.store.meta.get("scene") ?? null,
+      admissions: this.admissionIds(),
+      scenes: SCENES.map((s) => ({
+        id: s.id, title: s.title, description: s.description, minute: s.minute,
+        time: s.id === "S4" ? `next day ${formatTime(storyTime(day, s.minute))}` : formatTime(storyTime(day, s.minute)),
+      })),
+    };
+  }
+
+  /** What each assigned monitor measures right now; the simulator sends it through the real API. */
+  feed(): MonitorFeed[] {
+    const store = this.store;
+    const day = store.meta.get("story_day");
+    if (!day) return [];
+    const now = this.clock.now();
+    const minute = storyMinute(day, now);
+    const out: MonitorFeed[] = [];
+    for (const a of store.assignments.allActive()) {
+      const monitor = store.monitors.byId(a.monitorId);
+      const adm = store.admissions.byId(a.admissionId);
+      if (!monitor?.active || !adm) continue;
+      const patient = store.patients.byId(adm.patientId)!;
+      const story = PATIENT_BY_NUMBER.get(patient.patientNumber);
+      let treated: number | null = null;
+      if (story?.afterTreatment) {
+        const from = storyTime(day, story.afterTreatment.deteriorationFrom).toISOString();
+        const closed = store.alarms.forAdmission(adm.id).filter((x) => x.raisedAt >= from && x.closedAt).map((x) => x.closedAt!).sort()[0];
+        if (closed) treated = storyMinute(day, new Date(closed));
+      }
+      const vitals = vitalsAt(story, minute, treated);
+      out.push({ apiKey: demoApiKey(monitor.serialNumber), readings: readingsAt(story?.key ?? patient.patientNumber, vitals, now) });
+    }
+    return out;
+  }
+}
