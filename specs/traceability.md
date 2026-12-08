@@ -1,64 +1,71 @@
 # Traceability
 
-Implementation status of the A1 requirements, with the code that implements them and the tests that verify them.
-Test run: 29 Nov 2026, Node.js 26, Windows 11 – unit 44/44, integration 15/15, end-to-end 4/4 passed. CI repeats the run on every push.
+Implementation status of the A1 v0.4 requirements, the code that implements them and the tests that verify them. The same catalogue is shown in the app under **Project → Requirements**, and every screen carries the IDs of the requirements it implements (switch "Requirement IDs" in the top bar).
 
-Status: ✅ implemented · 🟡 partial · ⏸ deferred
+Test run: 7 Dec 2026, Node.js 24, Windows 11. Unit 128/128, integration 42/42, end-to-end 7/7 passed. CI repeats the run on every push.
+
+Status: ✅ implemented · 🟡 partly implemented
 
 ## Functional requirements
 
-| ID | Name | Status | Code | Evidence (tests) |
+| ID | Name | Status | Code | Tests |
 | --- | --- | --- | --- | --- |
-| C1-F1 | Register and admit patient | ⏸ | seed data only | – |
-| C1-F2 | Search available slots | ✅ | `SchedulingService.searchSlots` | unit: *C1-F2 …* (2) |
-| C1-F3 | Book appointment | ✅ | `SchedulingService.book` | unit: *C1-F3 …* (5); integration: *exactly one is confirmed*; e2e: S1 |
-| C1-F4 | Reschedule or cancel | 🟡 | `SchedulingService.cancel`, `reschedule` | unit: *C1-F4 …* (4); integration: *reschedule* |
-| C1-F5 | Request operation | ✅ | `SchedulingService.requestOperation` | unit: *only physicians …* |
-| C1-F6 | Schedule operation | 🟡 | `proposeOrSlots`, `scheduleOperation` | unit: *never assigns a room or surgeon twice* |
-| C1-F7 | Manage beds | 🟡 | `SchedulingService.wardBeds`, transfers | unit: *occupancy per ward* |
-| C2-F1 | Register smart device | ✅ | `DeviceService.register` | unit: *C2-F1 …* (2) |
-| C2-F2 | Pair device with patient | ✅ | `DeviceService.pair/unpair` | unit: *C2-F2 …* (2); unit: transfer unpairs MON-1002 |
-| C2-F3 | Capture vital signs | 🟡 | `MonitoringService.ingest`, `POST /device-data` | unit: *200 devices … no message lost*; integration: gateway key |
-| C2-F4 | Configure alarm thresholds | ✅ | `MonitoringService.setThreshold` | unit: *C2-F4 …* (2) |
-| C2-F5 | Raise and escalate alarm | ✅ | `MonitoringService.evaluate/escalate/acknowledge` | unit: *C2-F5 …* (4); integration: acknowledge; e2e: S3 |
-| C2-F6 | Monitor device status | ✅ | `DeviceService.statusList/checkMaintenance` | unit: *calibration states …*, *notifies engineers once* |
-| C2-F7 | Ward dashboard | ✅ | `MonitoringService.dashboard`, `views/dashboard.ts` | unit: *dashboard lists occupied beds*; e2e: S3 |
-| C3-F1 | Inter-department request | 🟡 | transfer requests only | integration: S4 notification |
-| C3-F2 | Transfer patient | ✅ | `TransferService` | unit: *full flow with exactly one responsible team*; integration + e2e: S4 |
-| C3-F3 | Notify users | 🟡 | `NotificationService` (in-app) | unit: confirmation, alarm, escalation, emergency notifications |
-| C3-F4 | Transfer summary | ✅ | `TransferService.summary` | unit: *complete summary … blocks acceptance*, *under 5 seconds* |
-| C3-F5 | View and document EHR | ✅ | `EhrService` | unit: C4-F2 tests; e2e: S5 |
-| C3-F6 | Exchange documents | ⏸ | – | – |
-| C4-F1 | Authenticate user | 🟡 | `AuthService`, `app.ts` session | integration: *C4-F1 …* (2) |
-| C4-F2 | Role-based access control | ✅ | `AccessControlService`, `requireRole` | unit + integration: *C4-F2 …* |
-| C4-F3 | Manage consent | ✅ | `PortalService.changeConsent`, `AccessControlService.filterNotes` | unit: *C4-F3 …* (2) |
-| C4-F4 | Break-the-glass | ✅ | `AccessControlService.breakTheGlass` | unit: *C4-F4 …* (2); integration + e2e: S5 |
-| C4-F5 | Audit log and reports | ✅ | `AuditService`, `views/dpo.ts` | unit: *C4-F5 …* (4); integration + e2e: S5 |
-| C4-F6 | Export personal data | ✅ | `PortalService.export` | unit + integration: *C4-F6 …* |
+| C1-F1 | Register Monitor | ✅ | `MonitorService.register`, `setActive`; page `/admin/monitors` | integration `api.test.ts › C1-F1`; unit `readings.test.ts › deactivated monitor` |
+| C1-F2 | Admit Patient and Assign Monitor | ✅ | `AdmissionService.admit`, `discharge`, `changeMonitor`; `AdmitModal` | unit `admissions.test.ts` (9); e2e S1 |
+| C1-F3 | Receive Vital Signs | ✅ | `ScoringService.ingest`, `validate`; `POST /api/monitor/readings` | unit `readings.test.ts` (9); integration `nfr.test.ts › C1-F3 24 monitors for 10 minutes` |
+| C1-F4 | Enter Manual Observations | ✅ | `ScoringService.recordObservation`; observation dialog on the patient page | unit `alarms.test.ts › oxygen recalculates` |
+| C1-F5 | Calculate NEWS2 | ✅ | `shared/news2.ts` (`calculateNews2`), `ScoringService.recalculate`, `recalculateStale` | unit `news2.test.ts` (64: every chart cell and boundary, rounding, red score, stale values, under 16, pregnancy) |
+| C1-F6 | View Patient Trend | ✅ | `WardService.trend`; `TrendChart`, `VitalMultiples` | integration `api.test.ts › C1-F6 trend` |
+| C2-F1 | Ward Dashboard | ✅ | `WardService.dashboard`; page `/ward` (tiles and list) | integration `api.test.ts › C2-F1 dashboard`; e2e S1 |
+| C2-F2 | Raise Alarm | ✅ | `AlarmService.onScore` | unit `alarms.test.ts › C2-F2` |
+| C2-F3 | Acknowledge Alarm | ✅ | `AlarmService.acknowledge` | unit `alarms.test.ts › C2-F3`; integration `api.test.ts › C2-F3` |
+| C2-F4 | Escalate to Doctor | ✅ | `AlarmService.escalateDue`, `routeUnassigned`; scheduler in `server.ts`; page `/escalations` | unit `alarms.test.ts › C2-F4`; e2e S2 |
+| C2-F5 | Close Alarm with Note | ✅ | `AlarmService.close`; `CloseAlarmModal` | unit `alarms.test.ts › C2-F5`; integration `api.test.ts › C2-F5`; e2e S2 |
+| C3-F1 | Generate Handover Summary | ✅ | `HandoverService.generateDue`, `get` | unit `handover.test.ts › C3-F1` (8 patients, 5 alarms; 06:29 vs 06:30) |
+| C3-F2 | Add Handover Remark | ✅ | `HandoverService.remark` | unit `handover.test.ts › C3-F2`; e2e S3 |
+| C3-F3 | Confirm Handover | ✅ | `HandoverService.confirm`, `flagOverdue`, `overdue` | unit `handover.test.ts › C3-F3`; e2e S3 |
+| C3-F4 | Ward Report | ✅ | `ReportService.week`, `csv`; page `/report` | unit `report.test.ts` (6); integration `api.test.ts › C3-F4` |
+| C4-F1 | Sign In | ✅ | `AuthService.signIn`; `http/session.ts` (idle timeout); `IdleGuard` | unit `auth.test.ts` (6); integration `api.test.ts › C4-F1` (lockout, idle timeout, refreshes) |
+| C4-F2 | Role-Based Access | ✅ | route declarations in `http/routes.ts`; `shared/access.ts` for pages | integration `rbac.test.ts` (every route × every role, every page × every role); e2e |
+| C4-F3 | Manage User Accounts | ✅ | `AuthService.create`, `update`; page `/admin/users` | unit `auth.test.ts › C4-F3`; integration `api.test.ts › C4-F3` |
+| C4-F4 | Log and View Patient Data Access | ✅ | `AccessLogService`; page `/admin/access-log` | unit `access-log.test.ts` (5); integration `api.test.ts › C4-F4`; e2e S4 |
 
 ## Non-functional requirements
 
-| ID | Status | Measured result | Evidence |
+All measured by `tests/integration/nfr.test.ts`; values from the test run above (in-process server, Windows laptop).
+
+| ID | Name | Status | Measured | How |
+| --- | --- | --- | --- | --- |
+| C5-NF1 | Protected Passwords and Connections | 🟡 | 100% bcrypt hashes with cost 10; plain HTTP redirected (308) or refused (403) when `REQUIRE_HTTPS=true`; 0 passwords, API keys or vital sign values in the server log | Checks every stored hash, calls the app with and without `X-Forwarded-Proto: https`, captures the console during sign-ins, readings and errors |
+| C5-NF2 | Complete Access Logging | ✅ | 100 of 100 actions by four roles logged (25 per role); 0 routes that change the log; UPDATE/DELETE rejected by the database; hash chain valid | Scripted actions over HTTP; route list; triggers tested in `access-log.test.ts` |
+| C5-NF3 | Data Minimisation and Local Hosting | ✅ | Patient table has exactly the 6 domain fields; 0 outgoing connections other than localhost; CSP allows only the own server | Spy on `net.Socket.connect` during a scripted run; schema check; response headers |
+| C6-NF1 | Alarm Latency | ✅ | 50 violations from 24 monitors: median 11 ms, p95 18 ms, max 22 ms (limit 10 s / 20 s) | Real HTTP server and WebSocket; time from sending the reading to the `alarm` push message |
+| C6-NF2 | Response Time under Load | ✅ | 24 beds, 24 h of 5-second data (2.07 million readings), monitors sending: dashboard median 10 ms (max 75), 24-hour trend median 158 ms (max 249), handover median 12 ms (max 19); 20/20 within 2 s; 0 readings rejected | Real HTTP server, 20 requests each while all 24 monitors send |
+| C6-NF3 | Availability and No Data Loss | ✅ | After a restart, 100% of readings, alarms, handover items and log entries present; server answers after 0.2 s | File database closed and reopened by a new server instance |
+
+The load test found a slow query: the dashboard needed 1.2 s with 2 million readings because "last reading received" scanned the whole table. It now uses the monitor index (`store.readings.lastReceived`), which brought it down to 10 ms.
+
+## Deviations and clarifications
+
+| Requirement | A1 says | Prototype | Reason |
 | --- | --- | --- | --- |
-| NF-P1 | ✅ (scaled) | alarm visible via dashboard API after 12 ms with 500 paired devices (limit 3 s); UI refresh every 2 s | integration: *NF-P1 …* |
-| NF-P2 | ✅ (scaled) | p95 = 72 ms over 1,000 requests, 50 concurrent clients (limit 2 s) | integration: *NF-P2 …* |
-| NF-R1 | ⏸ | – | single instance; `/health` endpoint |
-| NF-R2 | ⏸ | – | device timestamps preserved |
-| NF-S1 | 🟡 | HttpOnly, SameSite=Strict cookies, Secure configurable; bcrypt | integration: *C4-F1 …* |
-| NF-S2 | ⏸ | deployment constraint | – |
-| NF-S3 | 🟡 | CSP, X-Frame-Options, nosniff, no stack traces; `npm audit` in CI | integration: *NF-S1/NF-S3 …* |
-| NF-U1 | 🟡 | booking in 2 clicks after login (e2e); SUS test open | e2e: S1 |
-| NF-U2 | 🟡 | labels, focus styles, live regions, contrast; no full audit | manual review |
-| NF-I1 | ⏸ | simplified JSON instead of FHIR/SDC | – |
+| Architecture (A1 section 5) | PostgreSQL database | SQLite file through `node:sqlite` (design decision D2) | No database server to install; same guarantees for one ward (transactions, triggers, persistence). Switching later only touches the data layer. |
+| C5-NF1 | All connections encrypted | HTTPS is terminated by the hospital's reverse proxy; the app enforces it (`REQUIRE_HTTPS`, secure cookies, HSTS) but the prototype ships without a proxy | TLS certificates belong to the hospital's infrastructure |
+| C2-F1 | Dashboard updates every 5 seconds | Pushed at once over WebSocket; 30 s refresh as fallback, 5 s while the push channel is down | Faster than 5 s polling and less load (D3) |
+| C2-F1 | All beds as tiles | Occupied beds as tiles, free beds as a compact row of chips below (a nurse admits from there) | 16 empty tiles would push patients off the screen |
+| C2-F2 | One open alarm per admission | Clarified: after closing above the threshold, a new alarm needs a higher risk level or a score that first fell below 5 | Otherwise every 5-second reading would raise a new alarm right after closing |
+| C4-F4, C5-NF2 | Every view is logged | Every opened page or patient is logged; automatic refreshes of an open page are not (D7) | One entry per refresh would flood the log and hide real accesses |
+| C3-F1 | Summary with scores, trend, alarms, observation changes | Also lists the clinical notes of the shift (nurses and doctors can add notes on the patient page) | Scenario S3 asks for "the notes entered by the nurses and doctors" |
+| C2-F4, C3-F3 | Doctor on duty; outgoing and incoming nurse | Staff check in for their shift (or the next one, from 60 min before) | Needed to know who receives escalations and who may add remarks or confirm |
+| Domain model | Patient attributes | Patient number, names, date of birth, pregnancy; no further fields | C5-NF3 data minimisation |
+| Demo story | Bernasconi's alarm acknowledged at 02:44 | Acknowledged at 02:38 | So that only Paul's alarm escalates in S2, as the scenario describes |
+| Demo story, S1 | Léa, a night nurse, admits Paul at 19:30, during the late shift (15:00 to 23:00) | Léa checks in for the late shift at 19:00 and stays for the night | The A1 scenario and persona disagree; this keeps the scenario as written. A cleaner fix for A1 would be to let the late-shift nurse admit Paul |
 
-## Deviations from A1
+## Feedback on A1 and how it was addressed
 
-| A1 | Prototype | Reason |
-| --- | --- | --- |
-| 2FA / SSO / SwissID (C4-F1) | password + session | Scope; no identity provider available |
-| Restricted sections visible to "treating psychiatrist" (S5) | visible to the responsible physician of the open case | No specialty-based team model in the prototype |
-| Alarm escalation level 2 "ward lead" | all physicians of the department | No ward-lead role in the prototype |
-| E-mail/SMS notifications | in-app only | No mail/SMS gateway |
-| HL7 FHIR / IEEE 11073 SDC interfaces | simplified JSON message | Real devices out of scope |
-| Clinical DB, time-series store, replication | in-memory `DataAccess` | Runs without installation; interface ready for PostgreSQL |
-| 4 languages | English | Scope |
+| Feedback (Felix Härer) | Change |
+| --- | --- |
+| Heading should be "goal or product vision" | [system-overview.md](system-overview.md) section 1 is "Goal or product vision" and starts with the goal of Release 1 |
+| Class diagram could come after the requirements; a PatientRecord/Case class could tie the records together | The Admission is that case: every reading, score, alarm, note and handover item belongs to an admission ([design.md](design.md#domain-model)) |
+| Reference the use cases for the access log | C4-F4 is linked to scenario S4 and the use case *View access log*; the page shows its requirement IDs |
+| Deployment diagram: show the web server and components nested in the Node app; improve the relationship to the database | [design.md](design.md#deployment-diagram-a1-figure-6-revised): web server and services nested inside the CareFlow application inside Node.js; only the data access layer talks to the database |

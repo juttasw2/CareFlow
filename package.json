@@ -1,30 +1,35 @@
 {
   "name": "careflow",
-  "version": "0.1.0",
-  "description": "CareFlow - hospital management prototype with smart medical equipment integration (UniFR Requirements Engineering, Assignment 2)",
+  "version": "1.0.0",
+  "description": "CareFlow Release 1: ward monitoring with NEWS2, alarms, escalation and handover for ward 3B (UniFR Requirements Engineering, Assignment 2)",
   "private": true,
   "main": "dist/server/src/server.js",
   "scripts": {
-    "build": "npm run build:server && npm run build:client",
+    "dev": "tsx watch --clear-screen=false server/src/server.ts --dev",
+    "build": "npm run build:client && npm run build:server",
+    "build:client": "vite build",
     "build:server": "tsc -p server/tsconfig.json",
-    "build:client": "tsc -p client/tsconfig.json",
     "start": "node dist/server/src/server.js",
-    "dev": "npm run build:client && tsx watch server/src/server.ts",
-    "typecheck": "tsc -p server/tsconfig.json --noEmit && tsc -p client/tsconfig.json --noEmit && tsc -p tests/tsconfig.json --noEmit",
+    "typecheck": "tsc -p server/tsconfig.json --noEmit && tsc -p client/tsconfig.json && tsc -p tests/tsconfig.json",
     "test": "npm run test:unit && npm run test:integration",
     "test:unit": "node --import tsx --test \"tests/unit/**/*.test.ts\"",
-    "test:integration": "node --import tsx --test \"tests/integration/**/*.test.ts\"",
+    "test:integration": "node --import tsx --test --test-concurrency=1 \"tests/integration/**/*.test.ts\"",
     "test:e2e": "npm run build:client && playwright test",
-    "test:report": "node --import tsx --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=test-results/junit.xml \"tests/unit/**/*.test.ts\" \"tests/integration/**/*.test.ts\""
+    "test:report": "node -e \"require('fs').mkdirSync('test-results',{recursive:true})\" && node --import tsx --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=test-results/junit.xml \"tests/unit/**/*.test.ts\" \"tests/integration/**/*.test.ts\"",
+    "present:pdf": "node --import tsx scripts/export-presentation.ts"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13"
   },
   "license": "MIT",
   "dependencies": {
+    "@fontsource/ibm-plex-sans": "^5.3.1",
     "bcryptjs": "^2.4.3",
     "express": "^4.21.2",
-    "express-session": "^1.18.1"
+    "express-session": "^1.18.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "ws": "^8.23.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.49.1",
@@ -32,9 +37,14 @@
     "@types/express": "^4.17.21",
     "@types/express-session": "^1.18.1",
     "@types/node": "^22.10.2",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "@types/supertest": "^6.0.2",
+    "@types/ws": "^8.18.2",
+    "@vitejs/plugin-react": "^6.3.1",
     "supertest": "^7.0.0",
     "tsx": "^4.19.2",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "vite": "^8.4.1"
   }
 }
