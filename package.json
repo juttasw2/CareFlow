@@ -15,7 +15,7 @@
     "test:unit": "node --import tsx --test \"tests/unit/**/*.test.ts\"",
     "test:integration": "node --import tsx --test --test-concurrency=1 \"tests/integration/**/*.test.ts\"",
     "test:e2e": "npm run build:client && playwright test",
-    "test:report": "node --import tsx --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=test-results/junit.xml \"tests/unit/**/*.test.ts\" \"tests/integration/**/*.test.ts\"",
+    "test:report": "node -e \"require('fs').mkdirSync('test-results',{recursive:true})\" && node --import tsx --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=test-results/junit.xml \"tests/unit/**/*.test.ts\" \"tests/integration/**/*.test.ts\"",
     "present:pdf": "node --import tsx scripts/export-presentation.ts"
   },
   "engines": {
