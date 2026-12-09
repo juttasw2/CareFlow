@@ -23,7 +23,7 @@ Every screen shows the IDs of the requirements it implements (switch *Requiremen
 Requirements: [Node.js](https://nodejs.org/) 24 (22.13 or newer works; CareFlow uses the built-in `node:sqlite`) and Git.
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/juttasw2/CareFlow.git
 cd CareFlow
 npm install
 ```
@@ -49,27 +49,27 @@ Open http://localhost:3000 and sign in with a demo account, or click one of the 
 
 ### Presentation mode (demo mode)
 
-Open http://localhost:3000/present, or *Start the presentation* on the sign-in page, or *Presentation* in the sidebar. It is a 14-step talk of about 12 minutes, as the A2 assignment asks: an introduction, a live demonstration of the four scenarios of the specification (they follow Paul Rochat through one night), code excerpts, and a conclusion with the use of AI.
+Start the server with `npm run present` (production build: the app loads in about 0.1 s instead of several seconds in development mode), then open http://localhost:3000/present, or *Start the presentation* on the sign-in page, or *Presentation* in the sidebar. It is a 12-step talk of about 15 minutes in the three parts the lecturer asked for: an introduction, a live demonstration of the four scenarios of the specification (they follow Paul Rochat through one night) with the NEWS2 algorithm as code excerpt, and a conclusion on the project and the use of AI.
 
 - **→, Space, PageDown** next step; **←, PageUp** back; **F** full screen; **≡** jump to any step. A presenter remote works.
-- On a live step the ward is set to that moment of the story (the server replays the night through the real services in about a second) and the story clock **stands still**, so nothing changes while you talk.
+- On a live step the ward is set to that moment of the story (the server replays the night through the real services in about a second, in one database transaction) and the story clock **stands still**, so nothing changes while you talk.
+- All device frames start loading on the first step, hidden, so a live step only switches the page.
 - The app runs in device frames: Léa's ward tablet, Dr. Weber's phone, the head nurse's and administrator's desktop. Each frame acts as its persona without signing in, and everything in it is clickable. Steps marked *Live* suggest what to click.
 
 | Step | Story time | Shows |
 | --- | --- | --- |
-| 1–3 Introduction | – | Title, problem and goal, NEWS2 |
-| 4 S1 Admission | 19:28 | Léa admits Paul to bed 7 (live); his NEWS2 1 appears within seconds |
-| 5–6 S2 Alarm and escalation | 02:41–02:51 | NEWS2 2 → 6 and the alarm; escalated after 10 min to Dr. Weber's phone, who opens the trend and closes the alarm with a note (live) |
-| 7 S3 Handover | 07:00 | Nadia sees the summary and Léa's remarks and confirms (live) |
-| 8 S4 Data protection | next day 14:00 | Thomas filters the access log by Paul and exports it (live) |
-| 9–11 How it is built | – | Architecture; code excerpts: alarm rule and escalation timer, one requirement from spec to test |
-| 12–14 Results | – | Test results, use of AI, questions |
+| 1–4 Introduction (4–5 min) | – | Problem and goal, main requirements (those shown live in bold), system overview (deployment diagram), NEWS2 |
+| 5 S1 Admission | 19:28 | Léa admits Paul to bed 7 (live); his NEWS2 1 appears within seconds |
+| 6–8 S2 Alarm and escalation | 02:41–02:51 | NEWS2 2 → 6 and the alarm (live); the code that turns Paul's values into 6 and an alarm, with his values worked through; escalated after 10 min to Dr. Weber's phone, who opens the trend and closes the alarm with a note (live) |
+| 9 S3 Handover | 07:00 | Nadia sees the summary and Léa's remarks and confirms (live) |
+| 10 S4 Data protection | next day 14:00 | Thomas filters the access log by Paul and exports it (live) |
+| 11–12 Conclusion (1–2 min) | – | Test results; the project (done, limits, next) and the use of AI; questions |
 
-The code slides read the real source files, so the excerpts always match the repository. The presentation is loaded only on `/present`; the app itself does not contain it.
+The code slide reads the real source file, so the excerpts always match the repository. The presentation is loaded only on `/present`; the app itself does not contain it.
 
 Outside the presentation the app works as usual: sign in as any demo account. The story clock stays where the presentation left it.
 
-**PDF handout.** With the server running, `npm run present:pdf` saves all 14 steps as `CareFlow-presentation.pdf`, one page per step and without buttons or click hints (the same view as `/present?export`).
+**PDF handout.** With the server running, `npm run present:pdf` saves all 12 steps as `CareFlow-presentation.pdf`, one page per step and without buttons or click hints (the same view as `/present?export`).
 
 ### Configuration
 
@@ -94,7 +94,7 @@ npm run typecheck     # TypeScript checks for server, client and tests
 
 Before the first end-to-end run: `npx playwright install chromium` (or use an installed Chrome with `PW_CHANNEL=chrome`).
 
-Latest local run: 128 unit, 42 integration and 7 end-to-end tests passed. Measured alarm latency (C6-NF1): p95 18 ms; dashboard with 2 million readings under load (C6-NF2): median 10 ms. GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs type checks, all tests, the build and `npm audit` on every push and pull request.
+Latest local run: 128 unit, 46 integration and 7 end-to-end tests passed. Measured alarm latency (C6-NF1): p95 18 ms; dashboard with 2 million readings under load (C6-NF2): median 10 ms. GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs type checks, all tests, the build and `npm audit` on every push and pull request.
 
 ## Repository structure
 
@@ -106,6 +106,7 @@ CareFlow/
 │   ├── design.md                  deployment diagram, domain model, API, design decisions
 │   ├── task-planning.md           increments, tasks, demo script
 │   └── traceability.md            status, test evidence, deviations, A1 feedback
+├── docs/                          revised A1 deployment diagram (draw.io source and PNG)
 ├── shared/                        NEWS2, ward time and shifts, access rules, requirement catalogue, API types
 ├── server/src/
 │   ├── model.ts                   domain model (A1 Figure 3)
@@ -135,14 +136,12 @@ CareFlow/
 
 ## Use of AI
 
-<!-- Team: review and adjust this declaration so it matches how you actually worked. -->
-
-This project was co-engineered with Claude (Anthropic) in Claude Code. The AI was used for:
+This project was co-engineered with Claude (Anthropic) in Claude Code, with additional code review and polish assisted by Gemini in Antigravity. AI was used for:
 
 - converting the A1 requirements into the Markdown specifications,
 - drafting the technical design and the task plan,
 - implementing large parts of the server, the web app in design D and the tests,
-- deriving test cases from the acceptance criteria.
+- deriving test cases from the acceptance criteria and reviewing code, security and documentation.
 
 The team chose the design direction, reviewed, tested and adapted all results, and is responsible for them. Each team member contributed code (see the commit history).
 

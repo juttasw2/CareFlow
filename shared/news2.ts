@@ -2,9 +2,11 @@
  * NEWS2 scoring (C1-F5), following Table 2 of the A1 specification
  * (Royal College of Physicians, 2017). Release 1 uses SpO2 scale 1 only.
  *
- * Pure functions without dependencies, shared by server (scoring service) and
+ * Pure functions without external dependencies, shared by server (scoring service) and
  * client (explanations on screen), so both always use the same chart.
  */
+
+import { wardParts } from "./time";
 
 export type VitalParameter = "respirationRate" | "oxygenSaturation" | "systolicBP" | "pulse" | "temperature";
 export type Consciousness = "alert" | "confusion" | "voice" | "pain" | "unresponsive";
@@ -172,14 +174,18 @@ export function calculateNews2(inputs: News2Inputs, now: Date, patient: { dateOf
   if (missing.length > 0) return { status: "incomplete", total: null, risk: null, redScore: false, parameters, missing };
 
   const total = parameters.reduce((sum, p) => sum + (p.points ?? 0), 0);
-  return { status: "complete", total, risk: riskOf(total), redScore: parameters.some((p) => p.points === 3), parameters, missing };
+  const redScore = parameters.some((p) => p.points === 3);
+  return { status: "complete", total, risk: riskOf(total), redScore, parameters, missing };
 }
+
+/** The part of a score that the alarm rule looks at. */
+export type ScoreSummary = Pick<News2Result, "status" | "total" | "redScore">;
 
 /**
  * Alarm level of a score (C2-F2): 0 below the threshold, 1 for a total of 5 or 6 or a red score,
  * 2 for a total of 7 or more. Incomplete scores have no level.
  */
-export function alarmLevel(score: { status: ScoreStatus; total: number | null; redScore: boolean }): 0 | 1 | 2 | null {
+export function alarmLevel(score: ScoreSummary): 0 | 1 | 2 | null {
   if (score.status !== "complete" || score.total === null) return null;
   if (score.total >= 7) return 2;
   if (score.total >= 5 || score.redScore) return 1;
@@ -208,8 +214,9 @@ export const RESPONSE: Record<ColourBand, string> = {
 
 export function ageInYears(dateOfBirth: string, now: Date): number {
   const [y, m, d] = dateOfBirth.split("-").map(Number);
-  let age = now.getUTCFullYear() - y;
-  const beforeBirthday = now.getUTCMonth() + 1 < m || (now.getUTCMonth() + 1 === m && now.getUTCDate() < d);
+  const local = wardParts(now);
+  let age = local.year - y;
+  const beforeBirthday = local.month < m || (local.month === m && local.day < d);
   if (beforeBirthday) age -= 1;
   return age;
 }

@@ -153,9 +153,16 @@ describe("C1-F5 incomplete and not applicable", () => {
     assert.equal(alarmLevel(r), null);
   });
 
-  it("16th birthday counts: scored from that day", () => {
+  it("16th birthday counts: scored from that day (in ward time Europe/Zurich)", () => {
     assert.equal(calculateNews2(inputs(), NOW, { dateOfBirth: "2010-12-07", pregnant: false }).status, "complete");
     assert.equal(calculateNews2(inputs(), NOW, { dateOfBirth: "2010-12-08", pregnant: false }).status, "not-applicable");
+    // 23:30 UTC is already 00:30 the next day in Europe/Zurich
+    const justAfterMidnightZurich = new Date("2026-12-06T23:30:00Z");
+    const freshInputs = {
+      vitals: Object.fromEntries(Object.entries({ respirationRate: 16, oxygenSaturation: 97, systolicBP: 125, pulse: 72, temperature: 37.0 }).map(([k, value]) => [k, { value, at: justAfterMidnightZurich.toISOString() }])),
+      manual: { consciousness: "alert" as const, supplementalOxygen: false, at: justAfterMidnightZurich.toISOString() },
+    };
+    assert.equal(calculateNews2(freshInputs, justAfterMidnightZurich, { dateOfBirth: "2010-12-07", pregnant: false }).status, "complete");
   });
 
   it("no score during pregnancy", () => {

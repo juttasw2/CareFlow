@@ -2,7 +2,7 @@
 
 Implementation status of the A1 v0.4 requirements, the code that implements them and the tests that verify them. The same catalogue is shown in the app under **Project → Requirements**, and every screen carries the IDs of the requirements it implements (switch "Requirement IDs" in the top bar).
 
-Test run: 7 Dec 2026, Node.js 24, Windows 11. Unit 128/128, integration 42/42, end-to-end 7/7 passed. CI repeats the run on every push.
+Test run: 9 Dec 2026, Node.js 24, Windows 11. Unit 128/128, integration 46/46, end-to-end 7/7 passed. CI repeats the run on every push.
 
 Status: ✅ implemented · 🟡 partly implemented
 
@@ -25,9 +25,9 @@ Status: ✅ implemented · 🟡 partly implemented
 | C3-F2 | Add Handover Remark | ✅ | `HandoverService.remark` | unit `handover.test.ts › C3-F2`; e2e S3 |
 | C3-F3 | Confirm Handover | ✅ | `HandoverService.confirm`, `flagOverdue`, `overdue` | unit `handover.test.ts › C3-F3`; e2e S3 |
 | C3-F4 | Ward Report | ✅ | `ReportService.week`, `csv`; page `/report` | unit `report.test.ts` (6); integration `api.test.ts › C3-F4` |
-| C4-F1 | Sign In | ✅ | `AuthService.signIn`; `http/session.ts` (idle timeout); `IdleGuard` | unit `auth.test.ts` (6); integration `api.test.ts › C4-F1` (lockout, idle timeout, refreshes) |
+| C4-F1 | Sign In | ✅ | `AuthService.signIn`; `http/session.ts` (idle timeout); `IdleGuard` | unit `auth.test.ts` (6); integration `api.test.ts › C4-F1` (lockout, idle timeout, refreshes), `push.test.ts › C4-F1` (sign-out and idle timeout close the push channel; other origins refused) |
 | C4-F2 | Role-Based Access | ✅ | route declarations in `http/routes.ts`; `shared/access.ts` for pages | integration `rbac.test.ts` (every route × every role, every page × every role); e2e |
-| C4-F3 | Manage User Accounts | ✅ | `AuthService.create`, `update`; page `/admin/users` | unit `auth.test.ts › C4-F3`; integration `api.test.ts › C4-F3` |
+| C4-F3 | Manage User Accounts | ✅ | `AuthService.create`, `update`; page `/admin/users` | unit `auth.test.ts › C4-F3`; integration `api.test.ts › C4-F3`, `push.test.ts › C4-F3` (deactivation closes the push channel) |
 | C4-F4 | Log and View Patient Data Access | ✅ | `AccessLogService`; page `/admin/access-log` | unit `access-log.test.ts` (5); integration `api.test.ts › C4-F4`; e2e S4 |
 
 ## Non-functional requirements

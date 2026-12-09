@@ -25,7 +25,7 @@ const batch = (vitals: Partial<Record<VitalParameter, number>>, at: Date) => {
 /** A real HTTP server with the push channel on a free port. */
 async function liveServer(w = httpWorld()) {
   const server: Server = createServer(w.http.app);
-  const push = new PushHub(server, w.http.sessionParser, w.services);
+  const push = new PushHub(server, w.http, w.services);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const cookieOf = async (username: string) => {

@@ -250,15 +250,24 @@ export function buildStory(services: Services, clock: SystemClock, end: number, 
     });
     at(700, () => round("u-nadia"));
 
-    // Run the timeline. Events scheduled while running (confirmations) are merged in order.
-    const done = new Set<Ev>();
-    for (;;) {
-      const next = events.filter((e) => !done.has(e) && e.at <= end).sort((a, b) => a.at - b.at || a.order - b.order)[0];
-      if (!next) break;
-      done.add(next);
-      clock.freezeAt(T(next.at));
-      store.tx(() => next.run());
-    }
+    // Run the timeline in one transaction: one write to disk instead of one per event, so the
+    // presentation moves to a step quickly. Events scheduled while running (confirmations) are
+    // merged in order.
+    const byTime = (a: Ev, b: Ev) => a.at - b.at || a.order - b.order;
+    store.tx(() => {
+      const queue = events.filter((e) => e.at <= end).sort(byTime);
+      let known = events.length;
+      while (queue.length > 0) {
+        const next = queue.shift()!;
+        clock.freezeAt(T(next.at));
+        next.run();
+        if (events.length > known) {
+          queue.push(...events.slice(known).filter((e) => e.at <= end));
+          queue.sort(byTime);
+          known = events.length;
+        }
+      }
+    });
   } finally {
     clock.freezeAt(T(end));
     ctx.events.muted = false;

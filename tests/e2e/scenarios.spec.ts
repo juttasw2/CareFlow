@@ -116,7 +116,7 @@ test("C4-F2 a nurse cannot open administration pages", async ({ page }) => {
 });
 
 test("Presentation: a live step shows the app in persona frames at a still story moment", async ({ page }) => {
-  await page.goto("/present#6"); // S2, 02:51: Paul's alarm was escalated to Dr. Weber at 02:50
+  await page.goto("/present#8"); // S2, 02:51: Paul's alarm was escalated to Dr. Weber at 02:50
   await expect(page.getByText("10 minutes without a reaction")).toBeVisible();
   const tablet = page.frameLocator('iframe[name="careflow:lea.fontaine:tablet"]');
   const phone = page.frameLocator('iframe[name="careflow:jonas.weber:phone"]');
@@ -128,15 +128,14 @@ test("Presentation: a live step shows the app in persona frames at a still story
   expect(demo).toMatchObject({ minute: 171, running: false });
 
   await page.keyboard.press("ArrowRight");
-  await expect(page).toHaveURL(/#7$/);
+  await expect(page).toHaveURL(/#9$/);
   await expect(page.getByText("Handover, patient by patient")).toBeVisible();
 });
 
-test("Presentation: the code slides show the real source", async ({ page }) => {
-  await page.goto("/present#10");
-  await expect(page.getByText("server/src/services/alarms.ts")).toBeVisible();
-  await expect(page.locator(".code-block").last()).toContainText("escalateDue(): number");
-  await page.keyboard.press("ArrowRight");
-  await expect(page.getByText("tests/unit/alarms.test.ts")).toBeVisible();
-  await expect(page.locator(".spec-card")).toContainText("10:00 and 10:30 minutes");
+test("Presentation: the NEWS2 code slide shows the real source and Paul's score", async ({ page }) => {
+  await page.goto("/present#7"); // right after Paul's alarm in S2
+  await expect(page.locator(".code-block").first()).toContainText("export function scoreVital");
+  await expect(page.locator(".code-block").last()).toContainText("export function alarmLevel");
+  await expect(page.locator(".news-table tfoot")).toContainText("6");
+  await expect(page.locator(".news-table tfoot")).toContainText("medium risk");
 });

@@ -93,7 +93,9 @@ export function createApiRouter(services: Services, demo: DemoService | undefine
   });
 
   add("post", "/auth/logout", "public", async (req) => {
+    const sessionId = req.sessionID;
     await new Promise<void>((resolve) => req.session.destroy(() => resolve()));
+    services.ctx.events.emit("signedOut", sessionId);
     return { ok: true };
   });
 

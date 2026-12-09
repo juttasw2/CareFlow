@@ -1,35 +1,29 @@
 import type { ReactNode } from "react";
-import { REQUIREMENTS } from "../../../shared/requirements";
+import { CATEGORY_NAME, REQUIREMENTS, type RequirementCategory } from "../../../shared/requirements";
 import { VERIFICATION } from "../../../shared/verification";
+import { alarmLevel, riskOf, scoreConsciousness, scoreOxygen, scoreVital } from "../../../shared/news2";
 import news2Source from "../../../shared/news2.ts?raw";
-import alarmsSource from "../../../server/src/services/alarms.ts?raw";
-import alarmsTestSource from "../../../tests/unit/alarms.test.ts?raw";
-import alarmsSpec from "../../../specs/requirements/fr-c2-alarms.md?raw";
 import { Icon, Logo, type IconName } from "../ui/Icon";
-import { CodeBlock, excerpt } from "./code";
-import type { SlideId } from "./steps";
+import { CodeBlock, excerpt, lines as sourceLines } from "./code";
+import { STEPS, type SlideId } from "./steps";
 
 /** Slides of the presentation, in design D. Content from specs/system-overview.md, design.md and traceability.md. */
 export function Slide({ id }: { id: SlideId }) {
   switch (id) {
     case "title":
       return <TitleSlide />;
-    case "problem":
-      return <ProblemSlide />;
+    case "requirements":
+      return <RequirementsSlide />;
     case "news2":
       return <News2Slide />;
     case "architecture":
       return <ArchitectureSlide />;
-    case "code-alarm":
-      return <CodeAlarmSlide />;
-    case "code-trace":
-      return <CodeTraceSlide />;
+    case "code-news2":
+      return <CodeNews2Slide />;
     case "verification":
       return <VerificationSlide />;
-    case "ai":
-      return <AiSlide />;
-    case "end":
-      return <EndSlide />;
+    case "conclusion":
+      return <ConclusionSlide />;
   }
 }
 
@@ -53,16 +47,33 @@ function MiniTile({ score, tone, name, bed }: { score: number; tone: "low" | "me
   );
 }
 
+const PROBLEMS: { icon: IconName; text: string }[] = [
+  { icon: "users", text: "1 nurse for up to 8 patients; vital signs checked in rounds every few hours" },
+  { icon: "bell", text: "Bedside alarms stay in the room, not where the nurse is" },
+  { icon: "clipboard", text: "Handover on paper: details get lost at every change of shift" },
+];
+
 function TitleSlide() {
   return (
     <section className="slide slide-title-page">
       <div className="title-left">
         <div className="row" style={{ gap: 14 }}>
-          <Logo size={56} />
+          <Logo size={48} />
           <span className="brand">CareFlow</span>
         </div>
         <h1>See which patient needs you, before it is too late.</h1>
-        <p className="lead">Release 1: ward monitoring with the National Early Warning Score 2 for the cardiology ward 3B of Clinique du Lac.</p>
+        <ul className="title-problems">
+          {PROBLEMS.map((p) => (
+            <li key={p.text}>
+              <Icon name={p.icon} size={18} />
+              <span>{p.text}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="title-goal">
+          <b>Goal of Release 1:</b> a web app for cardiology ward 3B of Clinique du Lac that scores every patient with NEWS2, <b>raises an alarm</b> when
+          the score rises, <b>escalates</b> to the doctor on duty when nobody reacts and <b>supports the handover</b>.
+        </p>
         <div className="title-meta">
           <span>Jutta Swerts · Jelmar Vermeulen</span>
           <span>Requirements Engineering for Information Systems · University of Fribourg · Assignment 2</span>
@@ -78,32 +89,40 @@ function TitleSlide() {
   );
 }
 
-function ProblemSlide() {
-  const problems: { icon: IconName; title: string; text: string }[] = [
-    { icon: "users", title: "1 nurse, up to 8 patients", text: "Vital signs are measured in rounds every few hours; in between, a deterioration can go unnoticed." },
-    { icon: "bell", title: "Alarms stay in the room", text: "Bedside monitors alarm only where the patient is, not where the nurse is." },
-    { icon: "clipboard", title: "Handover on paper", text: "At every change of shift, details get lost between the outgoing and the incoming nurse." },
-  ];
+/** Requirements shown live in the demo: taken from the live steps, so the slide cannot drift from the script. */
+const SHOWN_LIVE = new Set(STEPS.flatMap((s) => (s.kind === "live" ? (s.reqs ?? []) : [])));
+
+function RequirementsSlide() {
+  const categories = Object.keys(CATEGORY_NAME) as RequirementCategory[];
+  const fr = REQUIREMENTS.filter((r) => r.kind === "functional").length;
+  const nfr = REQUIREMENTS.length - fr;
+  const done = REQUIREMENTS.filter((r) => r.status === "implemented").length;
   return (
-    <Frame kicker="Clinique du Lac · cardiology ward 3B" title="The problem and the goal">
-      <div className="slide-grid three">
-        {problems.map((p) => (
-          <div key={p.title} className="slide-card">
-            <span className="slide-icon">
-              <Icon name={p.icon} size={22} />
-            </span>
-            <h3>{p.title}</h3>
-            <p>{p.text}</p>
+    <Frame
+      kicker={`A1 specification v0.4 · ${fr} functional and ${nfr} non-functional requirements · ${done} implemented, ${REQUIREMENTS.length - done} partly`}
+      title="Main requirements"
+      className="req-slide"
+    >
+      <div className="req-grid">
+        {categories.map((c) => (
+          <div key={c} className="slide-card req-cat">
+            <h3>
+              {c} {CATEGORY_NAME[c]}
+            </h3>
+            <ul>
+              {REQUIREMENTS.filter((r) => r.category === c).map((r) => (
+                <li key={r.id} className={SHOWN_LIVE.has(r.id) ? "live" : ""}>
+                  <span className="req-id">{r.id}</span> {r.name}
+                  {r.status === "partial" && <em> (partly)</em>}
+                </li>
+              ))}
+            </ul>
           </div>
         ))}
       </div>
-      <div className="slide-goal">
-        <span className="pill blue plain">Goal of Release 1</span>
-        <p>
-          A web app that lets the nurses and doctors of one ward <b>see which patients are deteriorating</b>, <b>raises an alarm</b> when the early warning
-          score rises, <b>escalates</b> it to the doctor on duty when nobody responds, and <b>supports the handover</b>.
-        </p>
-      </div>
+      <p className="slide-note req-legend">
+        <b className="req-live-mark">Bold</b>: shown live in the demo of scenarios S1 to S4. Every screen of the app shows the IDs of its requirements.
+      </p>
     </Frame>
   );
 }
@@ -182,7 +201,7 @@ function Box({ title, sub, children, tone = "" }: { title: string; sub?: string;
 
 function ArchitectureSlide() {
   return (
-    <Frame kicker="UML deployment diagram, revised after the A1 feedback" title="Architecture" className="arch-slide">
+    <Frame kicker="UML deployment diagram, revised after the A1 feedback" title="System overview" className="arch-slide">
       <div className="arch">
         <div className="arch-col">
           <Box title="Ward tablet" sub="«browser»" tone="client" />
@@ -246,7 +265,7 @@ function VerificationSlide() {
   const partial = REQUIREMENTS.filter((r) => r.status === "partial");
   const t = VERIFICATION.tests;
   return (
-    <Frame kicker={`Test run of ${VERIFICATION.date} · repeated by CI on every push`} title="Every requirement, tested">
+    <Frame kicker={`Test run of ${VERIFICATION.date} · GitHub Actions runs every test on every push`} title="Every requirement, tested">
       <div className="kpi-row">
         <div className="kpi-big">
           <b className="num">{fr.length}</b>
@@ -279,8 +298,9 @@ function VerificationSlide() {
       </div>
       <ul className="slide-bullets">
         <li>Every API route called with every role: the right ones get in, the others get 403 (C4-F2).</li>
-        <li>The scenarios S1 to S4 run as end-to-end tests in a real browser.</li>
+        <li>Test cases derived with AI from the A1 acceptance criteria and named after their requirement; S1 to S4 run end-to-end in a real browser.</li>
         <li>The load test found a slow dashboard (1.2 s with 2 million readings); fixed to 10 ms.</li>
+        <li>Results documented in specs/traceability.md and as JUnit and Playwright reports of every CI run.</li>
         {partial.map((r) => (
           <li key={r.id}>
             Partly: {r.id} {r.name}. {r.note}
@@ -291,129 +311,132 @@ function VerificationSlide() {
   );
 }
 
-function CodeAlarmSlide() {
+
+/** Paul Rochat at 02:40 in scenario S2 (server/src/demo/story.ts); points calculated with the real functions. */
+const PAUL = { respirationRate: 23, oxygenSaturation: 92, systolicBP: 118, pulse: 112, temperature: 37.9, supplementalOxygen: false, alert: true };
+
+const RR_BANDS = [
+  { label: "≤ 8", points: 3 },
+  { label: "9 – 11", points: 1 },
+  { label: "12 – 20", points: 0 },
+  { label: "21 – 24", points: 2 },
+  { label: "≥ 25", points: 3 },
+];
+
+function CodeNews2Slide() {
+  const score = excerpt("shared/news2.ts", news2Source, "export function scoreVital");
+  const total = sourceLines("shared/news2.ts", news2Source, "const total = parameters.reduce", 2);
   const level = excerpt("shared/news2.ts", news2Source, "export function alarmLevel");
-  const escalate = excerpt("server/src/services/alarms.ts", alarmsSource, "escalateDue(): number", 1);
+  const rows: { label: string; value: string; points: number }[] = [
+    { label: "Respiration rate", value: `${PAUL.respirationRate} /min`, points: scoreVital("respirationRate", PAUL.respirationRate) },
+    { label: "SpO₂", value: `${PAUL.oxygenSaturation} %`, points: scoreVital("oxygenSaturation", PAUL.oxygenSaturation) },
+    { label: "Air or oxygen", value: PAUL.supplementalOxygen ? "Oxygen" : "Air", points: scoreOxygen(PAUL.supplementalOxygen) },
+    { label: "Systolic BP", value: `${PAUL.systolicBP} mmHg`, points: scoreVital("systolicBP", PAUL.systolicBP) },
+    { label: "Pulse", value: `${PAUL.pulse} /min`, points: scoreVital("pulse", PAUL.pulse) },
+    { label: "Consciousness", value: PAUL.alert ? "Alert" : "Confused", points: scoreConsciousness(PAUL.alert ? "alert" : "confusion") },
+    { label: "Temperature", value: `${PAUL.temperature.toFixed(1)} °C`, points: scoreVital("temperature", PAUL.temperature) },
+  ];
+  const sum = rows.reduce((a, r) => a + r.points, 0);
+  const red = rows.some((r) => r.points === 3);
+  const lvl = alarmLevel({ status: "complete", total: sum, redScore: red });
   return (
-    <Frame kicker="Code excerpt · what happened in S2" title="From a score to an alarm to the doctor" className="code-slide">
-      <div className="code-layout">
+    <Frame kicker="Code excerpt · shared/news2.ts · one implementation for server and browser" title="How NEWS2 turned Paul's values into 6" className="code-slide">
+      <div className="news-code">
         <div className="code-stack">
-          <CodeBlock ex={level} note="shared by server and browser" />
-          <CodeBlock ex={escalate} note="AlarmService" />
+          <CodeBlock ex={score} note="1 · a value gets 0 to 3 points from its chart row" />
+          <CodeBlock ex={total} note="2 · add up; one parameter at 3 is a red score" />
+          <CodeBlock ex={level} note="3 · the alarm rule" />
         </div>
-        <ol className="code-steps">
-          <li>
-            <b>Every 5 s</b> a monitor sends its values; the server calculates NEWS2 and asks <code>alarmLevel</code>: 5 or 6 or a red score is medium, 7 or more
-            is high.
-          </li>
-          <li>
-            <b>Every 30 s</b> a timer on the server runs <code>escalateDue</code>: an alarm raised more than 10 minutes ago and not acknowledged goes to the doctor
-            on duty.
-          </li>
-          <li>
-            <b>At once</b> the change is pushed over the WebSocket to every tablet and to the doctor's phone.
-          </li>
-        </ol>
-      </div>
-    </Frame>
-  );
-}
-
-/** Description and acceptance criteria of a requirement, read from its Markdown spec. */
-function specOf(markdown: string, id: string) {
-  const section = markdown.replace(/\r\n/g, "\n").split(/\n## /).find((s) => s.startsWith(id)) ?? "";
-  const field = (name: string) => section.match(new RegExp(`\\*\\*${name}:\\*\\* (.*)`))?.[1] ?? "";
-  return { title: section.split("\n")[0].replace(/^.*?– /, ""), description: field("Description"), criteria: field("Acceptance criteria") };
-}
-
-function CodeTraceSlide() {
-  const spec = specOf(alarmsSpec, "C2-F4");
-  const test = excerpt("tests/unit/alarms.test.ts", alarmsTestSource, 'it("escalates a medium alarm after 10 minutes');
-  return (
-    <Frame kicker="Specification-driven development" title="One requirement, from spec to test" className="code-slide">
-      <div className="trace-layout">
-        <div className="slide-card spec-card">
-          <span className="code-file">specs/requirements/fr-c2-alarms.md</span>
-          <h3>
-            <span className="req-chip">C2-F4</span> {spec.title}
-          </h3>
-          <p>{spec.description}</p>
-          <p className="spec-criteria">
-            <b>Acceptance criteria.</b> {spec.criteria}
+        <div className="news-example">
+          <div className="chart-row">
+            <span className="small muted">Chart row for the respiration rate, Paul has {PAUL.respirationRate}:</span>
+            <div className="chart-bands">
+              {RR_BANDS.map((b) => (
+                <span key={b.label} className={`chart-band p${b.points}${b.label === "21 – 24" ? " hit" : ""}`}>
+                  <span>{b.label}</span>
+                  <b>{b.points}</b>
+                </span>
+              ))}
+            </div>
+          </div>
+          <table className="news-table">
+            <thead>
+              <tr>
+                <th>Paul at 02:40</th>
+                <th>Value</th>
+                <th>Points</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.label} className={r.points > 0 ? "scored" : ""}>
+                  <td>{r.label}</td>
+                  <td className="num">{r.value}</td>
+                  <td className="num">{r.points}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colSpan={2}>NEWS2 total · {riskOf(sum)} risk{red ? " · red score" : ""}</td>
+                <td className="num">{sum}</td>
+              </tr>
+            </tfoot>
+          </table>
+          <p className="news-verdict">
+            Respiration {PAUL.respirationRate}, SpO₂ {PAUL.oxygenSaturation} and pulse {PAUL.pulse} each add 2 points → total {sum}. Because {sum} is 5 or 6,{" "}
+            <code>alarmLevel</code> returns {lvl}: a <b>medium alarm</b> on every tablet; not acknowledged in 10 minutes, it goes to the doctor on duty.
           </p>
         </div>
-        <CodeBlock ex={test} note="named after the requirement" />
-      </div>
-      <div className="trace-chain">
-        <span>
-          <Icon name="file" size={16} /> Spec <code>fr-c2-alarms.md</code>
-        </span>
-        <Icon name="arrowRight" size={16} />
-        <span>
-          <Icon name="pencil" size={16} /> Code <code>AlarmService.escalateDue</code>
-        </span>
-        <Icon name="arrowRight" size={16} />
-        <span>
-          <Icon name="checkCircle" size={16} /> Test <code>alarms.test.ts › C2-F4</code>
-        </span>
-        <Icon name="arrowRight" size={16} />
-        <span>
-          <Icon name="list" size={16} /> Evidence <code>traceability.md</code>, run by CI on every push
-        </span>
       </div>
     </Frame>
   );
 }
 
-function AiSlide() {
-  const flow = ["Specify", "Design", "Plan", "Implement", "Verify"];
+function ConclusionSlide() {
+  const done = REQUIREMENTS.filter((r) => r.status === "implemented").length;
+  const t = VERIFICATION.tests;
   return (
-    <Frame kicker="Co-engineering with Claude Code · declared in the README" title="Use of AI">
-      <div className="ai-flow">
-        {flow.map((f, i) => (
-          <span key={f}>
-            {f}
-            {i < flow.length - 1 && <Icon name="arrowRight" size={16} />}
-          </span>
-        ))}
-        <em>each task given to the AI with its spec files as context</em>
+    <Frame kicker="Conclusion · use of AI declared in the README" title="What we built, and how" className="conclusion-slide">
+      <div className="slide-grid two">
+        <div className="slide-card">
+          <h3>The project</h3>
+          <ul>
+            <li>
+              <b>Done:</b> scenarios S1 to S4 work end to end; {done} of {REQUIREMENTS.length} requirements implemented, {t.unit + t.integration + t.e2e}{" "}
+              automated tests.
+            </li>
+            <li>
+              <b>Limits of the prototype:</b> one ward; HTTPS comes from the hospital's reverse proxy; one outgoing nurse per handover; a simulator instead
+              of real monitors.
+            </li>
+            <li>
+              <b>Next:</b> connect real monitors, several wards, and a pilot with the night shift of ward 3B.
+            </li>
+          </ul>
+        </div>
+        <div className="slide-card">
+          <h3>Use of AI: co-engineering with Claude Code</h3>
+          <ul>
+            <li>
+              <b>The AI</b> turned A1 into Markdown specs, drafted design and plan, wrote most of the code and derived the tests from the acceptance criteria,
+              one task at a time with its spec files as context.
+            </li>
+            <li>
+              <b>We</b> set scope and design, decided every deviation from A1, and reviewed, ran and tested every change.
+            </li>
+            <li>
+              <b>Learned:</b> precise specs give precise code; tests catch what reviews miss (a slow dashboard, a contradiction in our A1 scenario); we must
+              understand all of it ourselves.
+            </li>
+          </ul>
+        </div>
       </div>
-      <div className="slide-grid three">
-        <div className="slide-card">
-          <h3>The AI did</h3>
-          <ul>
-            <li>A1 requirements turned into Markdown specs</li>
-            <li>First drafts of the design and the task plan</li>
-            <li>Most of the code and the tests, one task at a time</li>
-          </ul>
-        </div>
-        <div className="slide-card">
-          <h3>We did</h3>
-          <ul>
-            <li>Scope, priorities and the design direction</li>
-            <li>Reviewed, ran and tested every change</li>
-            <li>Decided on every deviation from A1</li>
-          </ul>
-        </div>
-        <div className="slide-card">
-          <h3>What we learned</h3>
-          <ul>
-            <li>Precise specs give precise code</li>
-            <li>Tests catch what reviews miss: a slow dashboard, a contradiction in our own A1 scenario</li>
-            <li>We must understand all of it ourselves</li>
-          </ul>
-        </div>
+      <div className="conclusion-end">
+        <Logo size={36} />
+        <b>Thank you. Questions?</b>
+        <span className="muted">The app keeps running: we can show any requirement live.</span>
       </div>
     </Frame>
-  );
-}
-
-function EndSlide() {
-  return (
-    <section className="slide slide-end">
-      <Logo size={64} />
-      <h1>Thank you. Questions?</h1>
-      <p className="lead">The app is still running: we can show any requirement live. Every screen shows its requirement IDs.</p>
-    </section>
   );
 }

@@ -31,6 +31,8 @@ export interface CareFlowApp {
   app: express.Express;
   sessionParser: RequestHandler;
   routes: RouteDef[];
+  /** Real time of the idle timeout (C4-F1); the push channel uses the same clock. */
+  realNow: () => number;
 }
 
 /** Web server of CareFlow: REST API, sessions, role checks and the web app (A1 Table 3). */
@@ -136,5 +138,5 @@ export function createApp(opts: AppOptions): CareFlowApp {
     res.status(500).json({ error: "Internal server error." });
   });
 
-  return { app, sessionParser, routes };
+  return { app, sessionParser, routes, realNow };
 }

@@ -57,15 +57,15 @@ async function main() {
     devIndexHtml = async (url) => server.transformIndexHtml(url, await readFile(indexFile, "utf8"));
   }
 
-  const { app, sessionParser } = createApp({
+  const careflow = createApp({
     services, demo, devMiddleware, devIndexHtml,
     sessionSecret: process.env.SESSION_SECRET ?? randomBytes(32).toString("hex"),
     secureCookies: process.env.SECURE_COOKIES === "true",
     requireHttps: process.env.REQUIRE_HTTPS === "true",
   });
 
-  const server = http.createServer(app);
-  push = new PushHub(server, sessionParser, services, !!demo);
+  const server = http.createServer(careflow.app);
+  push = new PushHub(server, careflow, services, !!demo);
 
   // Escalation scheduler: every 30 seconds (A1 Table 3), so escalations arrive 10:00 to 10:30 after the alarm.
   setInterval(() => {

@@ -30,6 +30,9 @@ const EXPORT = new URLSearchParams(location.search).has("export");
 
 const frameKey = (f: FrameSpec) => `${f.as}:${f.device}`;
 
+/** Every device frame the talk will use, in the order of first use. */
+const ALL_FRAMES: FrameSpec[] = [...new Map(STEPS.flatMap((s) => (s.kind === "live" ? s.frames : [])).map((f) => [frameKey(f), f])).values()];
+
 function stepFromHash(): number {
   const n = Number(location.hash.replace("#", ""));
   return Number.isInteger(n) && n >= 1 && n <= STEPS.length ? n - 1 : 0;
@@ -54,6 +57,15 @@ export function Presentation() {
       .then((d) => {
         setDemo(d);
         positionRef.current = d.minute;
+        // Preload: every persona's frame starts loading the app now, hidden, while the introduction
+        // runs, so a live step only switches the page instead of loading the whole app.
+        if (!EXPORT) {
+          setFrames((prev) => {
+            const m = new Map(prev);
+            for (const f of ALL_FRAMES) if (!m.has(frameKey(f))) m.set(frameKey(f), f);
+            return m;
+          });
+        }
       })
       .catch(() => setError("The presentation needs the demo mode of the CareFlow server (CAREFLOW_DEMO is not off)."));
   }, []);
@@ -105,7 +117,11 @@ export function Presentation() {
     const s = STEPS[index];
     if (s.kind === "live") {
       if (positionRef.current !== null && Math.abs(positionRef.current - s.minute) <= 0.05) {
-        setFrames(new Map(s.frames.map((f) => [frameKey(f), f])));
+        setFrames((prev) => {
+          const m = new Map(prev);
+          for (const f of s.frames) m.set(frameKey(f), f);
+          return m;
+        });
       } else {
         goingRef.current = false;
         void (async () => {
@@ -114,7 +130,11 @@ export function Presentation() {
             const d = await post<DemoDto>("/demo/goto", { minute: s.minute, scene: s.chapter.startsWith("S") ? s.chapter : null });
             positionRef.current = s.minute;
             setDemo(d);
-            setFrames(new Map(s.frames.map((f) => [frameKey(f), f])));
+            setFrames((prev) => {
+              const m = new Map(prev);
+              for (const f of s.frames) m.set(frameKey(f), f);
+              return m;
+            });
           } catch (err) {
             setError(errorText(err));
           } finally {

@@ -10,6 +10,10 @@ CareFlow is a client-server web application that runs only inside the hospital n
 
 Revised after the A1 feedback: the web server and the services are shown *inside* the Node.js application, and the database is reached only through the data access layer.
 
+![A1 Figure 6 v0.5: UML deployment diagram of CareFlow Release 1](../docs/figure-6-deployment-diagram-v0.5.png)
+
+The figure as it appears in A1 version 0.5; its draw.io source is [docs/figure-6-deployment-diagram-v0.5.drawio](../docs/figure-6-deployment-diagram-v0.5.drawio). The flowchart below shows the same deployment with the source files of each part.
+
 ```mermaid
 flowchart LR
   subgraph clients["Clients «device»"]
@@ -59,7 +63,7 @@ flowchart LR
 | Monitor simulator (`server/src/simulator.ts`) | 24 monitors, five vital signs every 5 s, each with its own API key | C1-F3 |
 | Reverse proxy | TLS for browsers and monitors; the app redirects plain HTTP when `REQUIRE_HTTPS=true` | C5-NF1 |
 | REST API (Express) | Web app and all HTTP endpoints | all |
-| Push channel (WebSocket) | Pushes alarms and "data changed" notices to open pages | C2-F1, C2-F2, C6-NF1 |
+| Push channel (WebSocket) | Pushes alarms and "data changed" notices to open pages; closed with the session | C2-F1, C2-F2, C6-NF1, C4-F1 |
 | Sessions and role checks | Sign-in, 15-minute idle timeout, role check on every request and page | C4-F1, C4-F2, C5-NF1 |
 | Scoring and alarms | Validates readings, calculates NEWS2, raises alarms | C1-F3, C1-F5, C2-F2 |
 | Escalation scheduler | Every 30 s: escalates due alarms, marks stale scores incomplete, prepares handovers, flags overdue items | C2-F4, C3-F1, C3-F3 |
@@ -211,7 +215,7 @@ All endpoints are under `/api` and answer JSON. The access column is declared ne
 
 Errors: `{ "error": "<message for the user>", "code": "<optional>" }` with 400 invalid JSON, 401 not signed in or session expired, 403 role not allowed, 404, 409 conflict with the current state, 422 invalid input, 423 sign-in locked.
 
-**Push channel.** `GET /ws` upgrades to a WebSocket for signed-in users. Messages: `alarm` (raised, priority raised, escalated; not sent to administrators), `changed` with topics (`ward`, `alarms`, `handover`, `admission:<id>`, …, coalesced for 150 ms) and `reload` when the demo sets the story to another moment.
+**Push channel.** `GET /ws` upgrades to a WebSocket for signed-in users. Messages: `alarm` (raised, priority raised, escalated; not sent to administrators), `changed` with topics (`ward`, `alarms`, `handover`, `admission:<id>`, …, coalesced for 150 ms) and `reload` when the demo sets the story to another moment. A connection lives only as long as its session and account: signing out, the 15-minute idle timeout (checked every 15 s) or deactivating the account closes it with code 4401, after which the page shows the sign-in form (C4-F1, C4-F3). Upgrades from a page of another origin are refused.
 
 ## Design decisions
 

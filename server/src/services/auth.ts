@@ -110,6 +110,7 @@ export class AuthService {
       next.passwordHash = hashPassword(input.password);
     }
     this.ctx.store.users.update(next);
+    this.ctx.events.emit("accountChanged", id);
     return userDto(next);
   }
 

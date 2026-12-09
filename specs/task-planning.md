@@ -65,30 +65,29 @@ Status: ✅ done · 🔄 in progress · ⏳ open
 | 5.3 | Requirement ID tags on every screen and a Requirements page | traceability.md | | ✅ |
 | 5.4 | Story of scenarios S1–S4 and the story clock | design.md D11 | | ✅ |
 | 5.5 | Presentation mode: slides, live steps with a frozen story clock, persona frames | design.md D11 | | ✅ |
-| 5.5 | Responsive layouts for the doctor's phone and print styles | C2-F4, C3-F1 | | ✅ |
+| 5.6 | Responsive layouts for the doctor's phone and print styles | C2-F4, C3-F1 | | ✅ |
 
 ## Increment 6 – Verification
 
 | # | Task | Spec | Owner | Status |
 | --- | --- | --- | --- | --- |
 | 6.1 | Unit tests per service (128) | all FRs | | ✅ |
-| 6.2 | Integration tests: API, every route × every role, NFR measurements, presentation mode (42) | nfr.md | | ✅ |
+| 6.2 | Integration tests: API, every route × every role, NFR measurements, presentation mode, push channel bound to the session (46) | nfr.md | | ✅ |
 | 6.3 | End-to-end tests S1–S4 and presentation mode (7) | system-overview.md | | ✅ |
 | 6.4 | Traceability, deviations, feedback on A1 | traceability.md | | ✅ |
-| 6.5 | Review of the branch by the team; merge into `main` | – | | ⏳ |
+| 6.5 | Review of the branch by the team; merge into `main` | – | | ✅ |
 | 6.6 | Presentation and live demo | A2 | | ⏳ |
 
-## Presentation script (about 12 minutes)
+## Presentation script (about 15 minutes)
 
-Open `/present` on the presenting laptop (full screen with **F**) and move with the arrow keys or a remote. The story clock stands still on each step; *Live* hints say what to click. The A2 assignment asks for an introduction, a live demonstration, selected code excerpts and a conclusion including the use of AI.
+Start the production build with `npm run present`, open `/present` on the presenting laptop (full screen with **F**) and move with the arrow keys or a remote. The story clock stands still on each step; *Live* hints say what to click. The A2 assignment asks for an introduction, a live demonstration, selected code excerpts and a conclusion including the use of AI.
 
 | Steps | Who talks | What to show | Time |
 | --- | --- | --- | --- |
-| 1–3 Introduction | Jelmar | Title, problem and goal, NEWS2 | 2 min |
-| 4 S1 | Jutta | Léa's tablet: *Admit patient* → *Use scenario S1 data* → *Admit and start monitoring*; Paul's NEWS2 1 appears | 1.5 min |
-| 5–6 S2 | Jelmar | Tablet and phone side by side. 02:40: NEWS2 2 → 6, alarm. 02:50: escalated; on the phone *Open patient* for the trend, back, *Close with note* | 2.5 min |
-| 7–8 S3, S4 | Jutta | Nadia confirms Paul's handover; Thomas filters the access log by Paul, *Check integrity*, *Export CSV* | 2 min |
-| 9–11 How it is built | Jelmar | Architecture; alarm rule and escalation timer in code; C2-F4 from spec to test | 2.5 min |
-| 12–14 Results | Jutta | Test results, use of AI, questions | 1.5 min |
+| 1–4 Introduction | Jelmar | Problem and goal, main requirements (live ones in bold), system overview (deployment diagram), NEWS2 | 4–5 min |
+| 5 S1 | Jutta | Léa's tablet: *Admit patient* → *Use scenario S1 data* → *Admit and start monitoring*; Paul's NEWS2 1 appears | 1.5 min |
+| 6–8 S2 + code | Jelmar | Tablet and phone side by side. 02:41: NEWS2 2 → 6, alarm; code slide showing how `shared/news2.ts` turns Paul's values into 6; 02:51: escalated, on the phone *Open patient* for the trend, back, *Close with note* | 4 min |
+| 9–10 S3, S4 | Jutta | Nadia confirms Paul's handover; Thomas filters the access log by Paul, *Check integrity*, *Export CSV* | 3 min |
+| 11–12 Conclusion | Jutta & Jelmar | Test results (181 automated tests, NFR measurements); project summary, limits, next steps, use of AI, questions | 1.5–2 min |
 
 Who talks when is a suggestion; swap as you like. Both of you must be able to explain any part, questions can go to anyone. If a question comes up, the app stays usable: **≡** → *Open the app*.

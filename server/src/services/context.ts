@@ -63,6 +63,10 @@ export class ManualClock implements Clock {
 /** Events published by the services; the push channel forwards them to open dashboards. */
 export interface DomainEvents {
   changed: [topics: string[]];
+  /** A session was signed out; its push connections are closed. */
+  signedOut: [sessionId: string];
+  /** An account was changed by an administrator (e.g. deactivated). */
+  accountChanged: [userId: Id];
   alarm: [event: { kind: "raised" | "escalated" | "priority"; alarmId: Id; admissionId: Id; bed: number; priority: AlarmPriority }];
 }
 
@@ -82,7 +86,8 @@ export class EventBus {
   }
 
   emit<K extends keyof DomainEvents>(event: K, ...args: DomainEvents[K]): void {
-    if (!this.muted) this.ee.emit(event, ...args);
+    // Sign-outs and account changes are security events: they are never muted.
+    if (!this.muted || event === "signedOut" || event === "accountChanged") this.ee.emit(event, ...args);
   }
 }
 

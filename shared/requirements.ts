@@ -63,7 +63,7 @@ export const REQUIREMENTS: Requirement[] = [
     description: "Every parameter gets 0 to 3 points from the NEWS2 chart (SpO₂ scale 1), total 0 to 20. Risk: low 0 to 4, medium 5 or 6, high 7 or more. A parameter with 3 points is a red score. A value missing in the last 15 minutes gives an incomplete score. No score under 16 years or during pregnancy. Recalculated with each new reading or observation.",
     acceptance: "From 30 test cases derived from the NEWS2 scoring chart, including all boundary values, the calculated total and risk level match the expected result in 30 out of 30 cases.",
     scenarios: ["S1", "S2"], where: "/ward", status: "implemented",
-    tests: ["tests/unit/news2.test.ts (30 chart cases + boundaries)"],
+    tests: ["tests/unit/news2.test.ts (64: every chart cell and boundary)"],
   },
   {
     id: "C1-F6", name: "View Patient Trend", category: "C1", kind: "functional",
@@ -136,7 +136,7 @@ export const REQUIREMENTS: Requirement[] = [
     description: "Users sign in with user name and password and receive access according to their role. After 5 failed attempts the account is locked for 15 minutes. A session expires after 15 minutes of inactivity. The error message does not say whether the user name or the password was wrong.",
     acceptance: "Only a right combination starts a session; the sixth attempt in 15 minutes is refused even with the right password.",
     scenarios: ["S1", "S2", "S3", "S4"], where: "/login", status: "implemented",
-    tests: ["tests/unit/auth.test.ts", "tests/integration/api.test.ts › C4-F1"],
+    tests: ["tests/unit/auth.test.ts", "tests/integration/api.test.ts › C4-F1", "tests/integration/push.test.ts › C4-F1"],
   },
   {
     id: "C4-F2", name: "Role-Based Access", category: "C4", kind: "functional",
@@ -149,7 +149,7 @@ export const REQUIREMENTS: Requirement[] = [
     id: "C4-F3", name: "Manage User Accounts", category: "C4", kind: "functional",
     description: "Administrators create, edit and deactivate user accounts and set their role. A deactivated user cannot sign in anymore, but their entries in alarms, handovers and logs are preserved.",
     scenarios: ["S4"], where: "/admin/users", status: "implemented",
-    tests: ["tests/integration/api.test.ts › C4-F3"],
+    tests: ["tests/integration/api.test.ts › C4-F3", "tests/integration/push.test.ts › C4-F3"],
   },
   {
     id: "C4-F4", name: "Log and View Patient Data Access", category: "C4", kind: "functional",

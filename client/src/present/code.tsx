@@ -27,6 +27,16 @@ export function excerpt(file: string, source: string, start: string, before = 0)
   return { file, firstLine: from + 1, lines: lines.map((l) => l.slice(cut)) };
 }
 
+/** `count` lines from the first line containing `start`. */
+export function lines(file: string, source: string, start: string, count: number): Excerpt {
+  const all = source.replace(/\r\n/g, "\n").split("\n");
+  const at = all.findIndex((l) => l.includes(start));
+  if (at < 0) return { file, firstLine: 1, lines: [`// "${start}" not found in ${file}`] };
+  const part = all.slice(at, at + count);
+  const cut = Math.min(...part.filter((l) => l.trim()).map((l) => l.match(/^\s*/)![0].length));
+  return { file, firstLine: at + 1, lines: part.map((l) => l.slice(cut)) };
+}
+
 const TOKEN =
   /(\/\/.*$|\/\*.*?\*\/|^\s*\*.*$)|("(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`|'(?:[^'\\]|\\.)*')|\b(export|function|const|let|for|of|if|return|continue|new|this|private|readonly|describe|it|null|true|false)\b|\b(\d+(?:\.\d+)?)\b|\b(C\d-(?:N?F)\d)\b/g;
 

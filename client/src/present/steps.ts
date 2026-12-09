@@ -3,7 +3,7 @@
  * A live step sets the ward to a moment of Paul Rochat's night (story minute = minutes from 00:00 of
  * the night of S2; negative is the evening before) and shows the app as one or two personas.
  */
-export type ChapterId = "intro" | "S1" | "S2" | "S3" | "S4" | "build" | "close";
+export type ChapterId = "intro" | "S1" | "S2" | "S3" | "S4" | "close";
 export type Device = "tablet" | "phone" | "desktop";
 
 export interface FrameSpec {
@@ -15,7 +15,7 @@ export interface FrameSpec {
   caption: string;
 }
 
-export type SlideId = "title" | "problem" | "news2" | "architecture" | "code-alarm" | "code-trace" | "verification" | "ai" | "end";
+export type SlideId = "title" | "requirements" | "news2" | "architecture" | "code-news2" | "verification" | "conclusion";
 
 interface Base {
   chapter: ChapterId;
@@ -47,8 +47,7 @@ export const CHAPTERS: Record<ChapterId, string> = {
   S2: "S2 Alarm and escalation",
   S3: "S3 Handover",
   S4: "S4 Data protection",
-  build: "How it is built",
-  close: "Results",
+  close: "Conclusion",
 };
 
 const lea = (path: string): FrameSpec => ({ as: "lea.fontaine", device: "tablet", path, caption: "Léa Fontaine · nurse · ward tablet" });
@@ -56,10 +55,16 @@ const weber = (path: string): FrameSpec => ({ as: "jonas.weber", device: "phone"
 const nadia = (path: string): FrameSpec => ({ as: "nadia.rossier", device: "tablet", path, caption: "Nadia Rossier · early-shift nurse · ward tablet" });
 const thomas = (path: string): FrameSpec => ({ as: "thomas.brunner", device: "desktop", path, caption: "Thomas Brunner · administrator" });
 
-/** 14 steps for 10 to 15 minutes: introduction, live demo of S1 to S4, architecture and code, results. */
+/**
+ * 12 steps for 15 minutes, in the three parts the lecturer asked for:
+ * introduction with goal, main requirements, system overview and NEWS2 (4 to 5 min, steps 1 to 4);
+ * live demo of S1 to S4 with the NEWS2 algorithm shown right after its alarm (8 to 9 min, steps 5 to 10);
+ * conclusion on the results, the project and the use of AI (1 to 2 min, steps 11 and 12).
+ */
 export const STEPS: Step[] = [
-  { kind: "slide", chapter: "intro", slide: "title", title: "CareFlow Release 1" },
-  { kind: "slide", chapter: "intro", slide: "problem", title: "The problem and the goal" },
+  { kind: "slide", chapter: "intro", slide: "title", title: "CareFlow Release 1: the problem and the goal" },
+  { kind: "slide", chapter: "intro", slide: "requirements", title: "Main requirements" },
+  { kind: "slide", chapter: "intro", slide: "architecture", title: "System overview", reqs: ["C5-NF3", "C6-NF3"] },
   { kind: "slide", chapter: "intro", slide: "news2", title: "NEWS2 in one slide", reqs: ["C1-F5", "C2-F2"] },
 
   {
@@ -74,6 +79,7 @@ export const STEPS: Step[] = [
     text: "Paul's tile turns orange and moves up, and the alarm sounds on every ward tablet. Léa is busy with another patient and cannot acknowledge. Dr. Weber's phone only shows what is escalated to him.",
     reqs: ["C2-F1", "C2-F2", "C6-NF1"], sound: "medium", frames: [lea("/ward"), weber("/escalations")],
   },
+  { kind: "slide", chapter: "S2", slide: "code-news2", title: "Code: how NEWS2 turned Paul's values into 6", reqs: ["C1-F5", "C2-F2"] },
   {
     kind: "live", chapter: "S2", minute: 171, time: "02:51", title: "10 minutes without a reaction: escalated",
     transition: "10 minutes later · nobody acknowledged the alarm",
@@ -96,11 +102,6 @@ export const STEPS: Step[] = [
     reqs: ["C4-F4", "C5-NF2"], frames: [thomas("/admin/access-log")],
   },
 
-  { kind: "slide", chapter: "build", slide: "architecture", title: "Architecture", reqs: ["C5-NF3", "C6-NF3"] },
-  { kind: "slide", chapter: "build", slide: "code-alarm", title: "From a score to an alarm to the doctor", reqs: ["C2-F2", "C2-F4"] },
-  { kind: "slide", chapter: "build", slide: "code-trace", title: "One requirement, from spec to test", reqs: ["C2-F4"] },
-
   { kind: "slide", chapter: "close", slide: "verification", title: "Every requirement, tested" },
-  { kind: "slide", chapter: "close", slide: "ai", title: "Use of AI" },
-  { kind: "slide", chapter: "close", slide: "end", title: "Questions" },
+  { kind: "slide", chapter: "close", slide: "conclusion", title: "Conclusion and use of AI" },
 ];

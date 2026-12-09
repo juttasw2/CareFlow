@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { PushMessage } from "../../../shared/types";
-import { api, errorText } from "./api";
+import { api, ApiError, errorText } from "./api";
 import { EMBED } from "./embed";
 
 /* ------------------------------------------------------------------ Server clock */
@@ -42,6 +42,9 @@ export function useNow(everyMs = 1000): Date {
 /* ------------------------------------------------------------------ Push channel */
 
 type Listener = (msg: PushMessage) => void;
+
+/** Close code the server uses when the session or account is no longer valid (server/src/http/push.ts). */
+const CLOSE_SIGNED_OUT = 4401;
 
 /**
  * WebSocket push channel (C2-F1, C6-NF1). Messages only say *what* changed; the page then reloads
@@ -87,13 +90,27 @@ class LiveChannel {
         /* ignore malformed messages */
       }
     };
-    ws.onclose = () => {
+    ws.onclose = (e) => {
       if (this.ws !== ws) return;
       this.setConnected(false);
       if (this.stopped) return;
-      this.timer = setTimeout(() => this.open(), this.retryMs);
-      this.retryMs = Math.min(this.retryMs * 2, 15_000);
+      if (e.code === CLOSE_SIGNED_OUT) {
+        // The server ended the session (sign-out elsewhere, idle timeout, deactivated account).
+        // Asking for the session shows the sign-in form with the reason; if it is still valid, reconnect.
+        void api("/auth/session", { refresh: true }).then(
+          () => !this.stopped && this.open(),
+          (err) => !(err instanceof ApiError && err.status === 401) && this.retry(),
+        );
+        return;
+      }
+      this.retry();
     };
+  }
+
+  private retry() {
+    if (this.stopped) return;
+    this.timer = setTimeout(() => this.open(), this.retryMs);
+    this.retryMs = Math.min(this.retryMs * 2, 15_000);
   }
 
   private setConnected(v: boolean) {

@@ -35,10 +35,19 @@ const partsFormatter = new Intl.DateTimeFormat("en-GB", {
 
 export interface WardParts { year: number; month: number; day: number; hour: number; minute: number; second: number }
 
+/** formatToParts is slow and shift calculations ask for the same instants again and again. */
+const partsCache = new Map<number, WardParts>();
+
 export function wardParts(d: Date): WardParts {
+  const t = d.getTime();
+  const hit = partsCache.get(t);
+  if (hit) return { ...hit };
   const out: Record<string, number> = {};
   for (const p of partsFormatter.formatToParts(d)) if (p.type !== "literal") out[p.type] = Number(p.value);
-  return { year: out.year, month: out.month, day: out.day, hour: out.hour === 24 ? 0 : out.hour, minute: out.minute, second: out.second };
+  const parts = { year: out.year, month: out.month, day: out.day, hour: out.hour === 24 ? 0 : out.hour, minute: out.minute, second: out.second };
+  if (partsCache.size >= 20_000) partsCache.clear();
+  partsCache.set(t, parts);
+  return { ...parts };
 }
 
 /** Converts a local ward time to the absolute instant (handles summer time). */
