@@ -59,13 +59,13 @@ The load test found a slow query: the dashboard needed 1.2 s with 2 million read
 | C2-F4, C3-F3 | Doctor on duty; outgoing and incoming nurse | Staff check in for their shift (or the next one, from 60 min before) | Needed to know who receives escalations and who may add remarks or confirm |
 | Domain model | Patient attributes | Patient number, names, date of birth, pregnancy; no further fields | C5-NF3 data minimisation |
 | Demo story | Bernasconi's alarm acknowledged at 02:44 | Acknowledged at 02:38 | So that only Paul's alarm escalates in S2, as the scenario describes |
-| Demo story, S1 | Léa, a night nurse, admits Paul at 19:30, during the late shift (15:00 to 23:00) | Léa checks in for the late shift at 19:00 and stays for the night | The A1 scenario and persona disagree; this keeps the scenario as written. A cleaner fix for A1 would be to let the late-shift nurse admit Paul |
+| Demo story, S1 | Léa, a night nurse, admits Paul at 19:30, during the late shift (15:00 to 23:00) | Léa checks in for the late shift at 19:00 and stays for the night | The A1 scenario and persona disagreed; A1 v0.5 now says Léa covers the late shift and stays on for her night shift |
 
 ## Feedback on A1 and how it was addressed
 
 | Feedback (Felix Härer) | Change |
 | --- | --- |
 | Heading should be "goal or product vision" | [system-overview.md](system-overview.md) section 1 is "Goal or product vision" and starts with the goal of Release 1 |
-| Class diagram could come after the requirements; a PatientRecord/Case class could tie the records together | The Admission is that case: every reading, score, alarm, note and handover item belongs to an admission ([design.md](design.md#domain-model)) |
-| Reference the use cases for the access log | C4-F4 is linked to scenario S4 and the use case *View access log*; the page shows its requirement IDs |
-| Deployment diagram: show the web server and components nested in the Node app; improve the relationship to the database | [design.md](design.md#deployment-diagram-a1-figure-6-revised): web server and services nested inside the CareFlow application inside Node.js; only the data access layer talks to the database |
+| Class diagram could come after the requirements; a PatientRecord/Case class could tie the records together | The Admission is that case: every reading, score, alarm, note and handover item belongs to an admission ([design.md](design.md#domain-model)). In A1 v0.5 the class diagram moved to Section 4.3, after the requirements, and the Admission bullet says it is the case of a stay |
+| Reference the use cases for the access log | C4-F4 is linked to scenario S4 and the use case *View access log*; the page shows its requirement IDs. A1 v0.5 adds "Use case: View access log (Figure 2)" to C4-F4 |
+| Deployment diagram: show the web server and components nested in the Node app; improve the relationship to the database | [design.md](design.md#deployment-diagram-a1-figure-6-revised): web server and services nested inside the CareFlow application inside Node.js; only the data access layer talks to the database. A1 v0.5 has this as the new Figure 6 ([PNG](../docs/figure-6-deployment-diagram-v0.5.png), drawn in draw.io) and SQLite instead of PostgreSQL in Section 5 |
