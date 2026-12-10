@@ -74,7 +74,10 @@ export class AdmissionService {
     return admission;
   }
 
-  /** Ends the admission and the monitor assignment; an open alarm is closed with a note. */
+  /**
+   * Ends the admission and the monitor assignment; an open alarm is closed with a note. An alarm nobody
+   * acknowledged stays unacknowledged, so the ward report (C3-F4) does not count a made-up response time.
+   */
   discharge(actor: Actor, admissionId: string): void {
     const store = this.ctx.store;
     const adm = this.active(admissionId);
@@ -83,7 +86,7 @@ export class AdmissionService {
       const open = store.alarms.openFor(adm.id);
       if (open) {
         store.alarms.update({
-          ...open, state: "closed", acknowledgedAt: open.acknowledgedAt ?? now, acknowledgedBy: open.acknowledgedBy ?? actor.id,
+          ...open, state: "closed",
           closedAt: now, closedBy: actor.id, closingNote: "Closed automatically at discharge.",
         });
       }

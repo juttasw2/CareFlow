@@ -91,7 +91,7 @@ function CloseAlarmModal({ alarm, onCancel, onClosed }: { alarm: AlarmDto; onCan
           <button className="btn" onClick={onCancel}>
             Cancel
           </button>
-          <button className="btn primary" onClick={submit} disabled={busy || note.length > MAX_NOTE}>
+          <button className="btn primary" onClick={submit} disabled={busy || !trimmed || note.length > MAX_NOTE}>
             {busy ? "Closing…" : "Close alarm"}
           </button>
         </>

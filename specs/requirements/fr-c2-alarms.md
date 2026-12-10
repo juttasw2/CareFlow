@@ -2,9 +2,9 @@
 
 <!-- The requirement blocks match shared/requirements.ts, which the app shows on its Requirements page. Change both together. -->
 
-Source: A1 specification v0.4, section 4.
+Source: A1 specification v0.6, section 4.
 
-A score of 5 or more, or 3 points in a single parameter (red score), raises an alarm. If no nurse acknowledges it within 10 minutes, or the score is 7 or more, it is escalated to the doctor on duty. Model: state machine of an alarm (A1 Figure 4), reproduced in [../design.md](../design.md#alarm-state-machine-a1-figure-4).
+A score of 5 or more, or 3 points in a single parameter (red score), raises an alarm. If no nurse acknowledges it within 10 minutes, or the score is 7 or more, it is escalated to the doctor on duty. Model: state machine of an alarm (A1 Figure 3, [PNG](../../docs/figure-3-alarm-state-machine-v0.6.png)), reproduced in [../design.md](../design.md#alarm-state-machine-a1-figure-3).
 
 ## C2-F1 – Ward Dashboard
 

@@ -245,12 +245,12 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 10px;
-  border-radius: var(--radius-sm);
-  background: var(--primary-tint);
+  padding: 2px 0 2px 10px;
+  border-left: 3px solid var(--primary);
   color: var(--primary-dark);
   font-size: 13px;
   font-weight: 500;
+  cursor: default;
 }
 
 .story-reqs {

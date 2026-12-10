@@ -148,7 +148,7 @@ export function WardPage() {
             ))}
           </div>
         ) : (
-          <WardTable tiles={tiles} onOpen={open} />
+          <WardTable tiles={tiles} now={now} onOpen={open} />
         )}
 
         {filter === "all" && data.freeBeds.length > 0 && (
@@ -200,7 +200,7 @@ export function WardPage() {
 }
 
 /** List view of the ward: one row per patient with the hourly NEWS2 of the last 6 hours (direction C). */
-function WardTable({ tiles, onOpen }: { tiles: TileDto[]; onOpen: (t: TileDto) => void }) {
+function WardTable({ tiles, now, onOpen }: { tiles: TileDto[]; now: Date; onOpen: (t: TileDto) => void }) {
   return (
     <div className="card table-wrap">
       <table className="table">
@@ -250,7 +250,7 @@ function WardTable({ tiles, onOpen }: { tiles: TileDto[]; onOpen: (t: TileDto) =
                 </td>
                 <td className="small">
                   {t.score?.status === "incomplete"
-                    ? missingText(t.score, new Date())
+                    ? missingText(t.score, now)
                     : scoring.length
                       ? scoring.map((p) => `${PARAMETER_INFO[p.parameter].short} ${formatValue(p)}`).join(" · ")
                       : "None"}

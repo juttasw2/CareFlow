@@ -82,7 +82,7 @@ shared/                 used by server and client
   requirements.ts       requirement catalogue shown in the app
   types.ts              DTOs of the API
 server/src/
-  model.ts              domain model (A1 Figure 3)
+  model.ts              domain model (A1 Figure 5)
   data/                 schema, SQLite wrapper, store (data access layer)
   services/             one service per area; createServices() wires them
   http/                 Express app, routes with role declarations, sessions, WebSocket push
@@ -136,7 +136,7 @@ classDiagram
   Patient "0..1" -- "*" AccessLogEntry
 ```
 
-## Alarm state machine (A1 Figure 4)
+## Alarm state machine (A1 Figure 3)
 
 ```mermaid
 stateDiagram-v2
@@ -146,13 +146,18 @@ stateDiagram-v2
   escalated --> acknowledged : nurse acknowledges
   acknowledged --> closed : close with note (C2-F5)
   escalated --> closed : doctor closes with note (C2-F5)
+  raised --> closed : NEWS2 below the threshold before anyone acknowledged (automatic note, C2-F5)
   raised --> closed : patient discharged (automatic note)
+  acknowledged --> acknowledged : score rises above the threshold again / alert nurses again (C2-F2)
+  escalated --> escalated : score rises above the threshold again / alert nurses again (C2-F2)
   closed --> [*]
 ```
 
+In A1 v0.6 this is Figure 3 ([PNG](../docs/figure-3-alarm-state-machine-v0.6.png), draw.io source [docs/figure-3-alarm-state-machine-v0.6.drawio](../docs/figure-3-alarm-state-machine-v0.6.drawio)). While an alarm is raised and not yet acknowledged, the nurses' tablets repeat the alarm tone every 30 seconds.
+
 While an alarm is open, no second alarm is raised for the admission; a rise from medium to high raises its priority (and escalates it). After closing, a new alarm needs a higher risk level or a score that first fell below 5 (clarification of C2-F2, see [traceability.md](traceability.md#deviations-and-clarifications)).
 
-## Handover sequence (A1 Figure 5)
+## Handover sequence (A1 Figure 4)
 
 ```mermaid
 sequenceDiagram
@@ -181,6 +186,7 @@ All endpoints are under `/api` and answer JSON. The access column is declared ne
 | POST | `/auth/login` | public | C4-F1 |
 | POST | `/auth/logout` | public | C4-F1 |
 | GET | `/auth/session` | all roles | C4-F1 |
+| POST | `/auth/password` | all roles (own password) | C4-F3 |
 | POST | `/monitor/readings` | device | C1-F3 |
 | GET | `/ward` | nurse, head nurse, doctor | C2-F1 |
 | GET | `/admissions/:id` | nurse, head nurse, doctor | C1-F6, C2-F1 |
@@ -215,7 +221,7 @@ All endpoints are under `/api` and answer JSON. The access column is declared ne
 
 Errors: `{ "error": "<message for the user>", "code": "<optional>" }` with 400 invalid JSON, 401 not signed in or session expired, 403 role not allowed, 404, 409 conflict with the current state, 422 invalid input, 423 sign-in locked.
 
-**Push channel.** `GET /ws` upgrades to a WebSocket for signed-in users. Messages: `alarm` (raised, priority raised, escalated; not sent to administrators), `changed` with topics (`ward`, `alarms`, `handover`, `admission:<id>`, …, coalesced for 150 ms) and `reload` when the demo sets the story to another moment. A connection lives only as long as its session and account: signing out, the 15-minute idle timeout (checked every 15 s) or deactivating the account closes it with code 4401, after which the page shows the sign-in form (C4-F1, C4-F3). Upgrades from a page of another origin are refused.
+**Push channel.** `GET /ws` upgrades to a WebSocket for signed-in users. Messages: `alarm` (raised, priority raised, escalated, recurred when the score rises again while the alarm is open; not sent to administrators), `changed` with topics (`ward`, `alarms`, `handover`, `admission:<id>`, …, coalesced for 150 ms) and `reload` when the demo sets the story to another moment. A connection lives only as long as its session and account: signing out, the 15-minute idle timeout (checked every 15 s) or deactivating the account closes it with code 4401, after which the page shows the sign-in form (C4-F1, C4-F3). Upgrades from a page of another origin are refused.
 
 ## Design decisions
 

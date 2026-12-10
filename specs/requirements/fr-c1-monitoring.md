@@ -2,9 +2,9 @@
 
 <!-- The requirement blocks match shared/requirements.ts, which the app shows on its Requirements page. Change both together. -->
 
-Source: A1 specification v0.4, section 4.
+Source: A1 specification v0.6, section 4.
 
-Bedside monitors send five vital signs; nurses add the level of consciousness and supplemental oxygen. CareFlow calculates NEWS2 (Royal College of Physicians, 2017) whenever a new value arrives. Models: information flow diagram (A1 Figure 1), domain model (A1 Figure 3, see [../design.md](../design.md#domain-model)). Scoring chart: A1 Table 2, implemented in `shared/news2.ts`.
+Bedside monitors send five vital signs; nurses add the level of consciousness and supplemental oxygen. CareFlow calculates NEWS2 (Royal College of Physicians, 2017) whenever a new value arrives. Models: information flow diagram (A1 Figure 1), domain model (A1 Figure 5, see [../design.md](../design.md#domain-model)). Scoring chart: A1 Table 2, implemented in `shared/news2.ts`.
 
 ## C1-F1 – Register Monitor
 

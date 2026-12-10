@@ -45,7 +45,9 @@ function App() {
       setNotice(reason === "expired" ? message : null);
     });
     Promise.all([api<MetaDto>("/meta"), api<SessionDto>("/auth/session").catch(() => null)])
-      .then(([m, s]) => {
+      .then(async ([m, s]) => {
+        // The presentation stops the story clock; opening the app itself (not a device frame) lets it run again.
+        if (m.demo && s && !EMBED) await post("/demo/resume").catch(() => {});
         setMeta(m);
         setServerNow(m.now);
         setSession(s);

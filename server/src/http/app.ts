@@ -84,6 +84,8 @@ export function createApp(opts: AppOptions): CareFlowApp {
 
   // Pages: other roles get 403 (C4-F2); the web app then shows "Access denied".
   const pageStatus = (req: Request): number => {
+    // Demo mode: the presentation's device frames (?frame=) show other personas; their API calls are checked per persona.
+    if (opts.demo && typeof req.query.frame === "string") return 200;
     const userId = req.session?.userId;
     const user = userId ? opts.services.ctx.store.users.byId(userId) : undefined;
     return user && !pageAllowed(req.path, user.role) ? 403 : 200;

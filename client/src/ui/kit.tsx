@@ -343,9 +343,9 @@ export function MenuButton({ items, label = "More actions" }: { items: MenuItem[
   );
 }
 
-export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: ReactNode }) {
+export function Switch({ checked, onChange, label, title }: { checked: boolean; onChange: (v: boolean) => void; label: ReactNode; title?: string }) {
   return (
-    <button type="button" className="switch" role="switch" aria-checked={checked} onClick={() => onChange(!checked)}>
+    <button type="button" className="switch" role="switch" aria-checked={checked} title={title} onClick={() => onChange(!checked)}>
       <span className="track" />
       <span className="label">{label}</span>
     </button>

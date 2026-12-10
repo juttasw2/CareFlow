@@ -2,9 +2,9 @@
 
 <!-- The requirement blocks match shared/requirements.ts, which the app shows on its Requirements page. Change both together. -->
 
-Source: A1 specification v0.4, section 4.
+Source: A1 specification v0.6, section 4.
 
-At the end of each shift CareFlow prepares a handover summary per patient; the outgoing nurse adds remarks and the incoming nurse confirms each patient. The head nurse sees a weekly ward report. Model: sequence diagram of the handover (A1 Figure 5), reproduced in [../design.md](../design.md#handover-sequence-a1-figure-5).
+At the end of each shift CareFlow prepares a handover summary per patient; the outgoing nurse adds remarks and the incoming nurse confirms each patient. The head nurse sees a weekly ward report. Model: sequence diagram of the handover (A1 Figure 4), reproduced in [../design.md](../design.md#handover-sequence-a1-figure-4).
 
 ## C3-F1 – Generate Handover Summary
 

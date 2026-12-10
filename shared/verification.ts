@@ -3,8 +3,8 @@
  * the presentation; update after running `npm test` and `npm run test:e2e`.
  */
 export const VERIFICATION = {
-  date: "9 December 2026",
-  tests: { unit: 128, integration: 46, e2e: 7 },
+  date: "10 December 2026",
+  tests: { unit: 131, integration: 46, e2e: 7 },
   measured: [
     { id: "C6-NF1", label: "Alarm on screen (p95)", value: "18 ms", limit: "10 s" },
     { id: "C6-NF2", label: "Dashboard, 2 million readings", value: "10 ms", limit: "2 s" },

@@ -283,6 +283,8 @@ export function createApiRouter(services: Services, demo: DemoService | undefine
     add("post", "/demo/goto", "public", (req) => demo.goto(Number(req.body?.minute), typeof req.body?.scene === "string" ? req.body.scene : null));
     add("post", "/demo/advance", "public", (req) => demo.advance(Number(req.body?.minutes)));
     add("post", "/demo/clock", "public", (req) => demo.setRunning(req.body?.running === true));
+    // Opening the app outside the presentation lets a story clock the presentation stopped run again (C1-F6).
+    add("post", "/demo/resume", "public", () => { demo.resume(); return demo.status(); });
   }
 
   return { router, routes };

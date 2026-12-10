@@ -2,7 +2,7 @@
 
 CareFlow Release 1 is ward monitoring with the National Early Warning Score 2 (NEWS2) for the cardiology ward 3B of Clinique du Lac, a fictional private hospital in Fribourg. Bedside monitors send vital signs; CareFlow calculates NEWS2, shows every patient on one live dashboard sorted by urgency, raises alarms and escalates them to the doctor on duty when no nurse responds, prepares the shift handover, and logs every access to patient data.
 
-Built for the course *Requirements Engineering for Information Systems* (University of Fribourg), Assignment 2, with specification-driven development (SDD) from the A1 requirements specification v0.4. Team: Jutta Swerts, Jelmar Vermeulen.
+Built for the course *Requirements Engineering for Information Systems* (University of Fribourg), Assignment 2, with specification-driven development (SDD) from the A1 requirements specification v0.6. Team: Jutta Swerts, Jelmar Vermeulen.
 
 NEWS2 © Royal College of Physicians 2017, used with acknowledgement. Demo data only; not for clinical use.
 
@@ -94,7 +94,7 @@ npm run typecheck     # TypeScript checks for server, client and tests
 
 Before the first end-to-end run: `npx playwright install chromium` (or use an installed Chrome with `PW_CHANNEL=chrome`).
 
-Latest local run: 128 unit, 46 integration and 7 end-to-end tests passed. Measured alarm latency (C6-NF1): p95 18 ms; dashboard with 2 million readings under load (C6-NF2): median 10 ms. GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs type checks, all tests, the build and `npm audit` on every push and pull request.
+Latest local run: 131 unit, 46 integration and 7 end-to-end tests passed. Measured alarm latency (C6-NF1): p95 18 ms; dashboard with 2 million readings under load (C6-NF2): median 10 ms. GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs type checks, all tests, the build and `npm audit` on every push and pull request.
 
 ## Repository structure
 
@@ -106,10 +106,10 @@ CareFlow/
 │   ├── design.md                  deployment diagram, domain model, API, design decisions
 │   ├── task-planning.md           increments, tasks, demo script
 │   └── traceability.md            status, test evidence, deviations, A1 feedback
-├── docs/                          revised A1 deployment diagram (draw.io source and PNG)
+├── docs/                          revised A1 figures: Figure 3 alarm state machine, Figure 6 deployment (draw.io source and PNG)
 ├── shared/                        NEWS2, ward time and shifts, access rules, requirement catalogue, API types
 ├── server/src/
-│   ├── model.ts                   domain model (A1 Figure 3)
+│   ├── model.ts                   domain model (A1 Figure 5)
 │   ├── data/                      SQLite schema and data access layer
 │   ├── services/                  scoring, alarms, ward, handover, report, auth, access log, …
 │   ├── http/                      Express app, routes with roles, sessions, WebSocket push
@@ -128,7 +128,7 @@ CareFlow/
 
 ## Specification-driven development
 
-1. **Specify** – the A1 v0.4 requirements are in `specs/requirements/` and, for the app, in `shared/requirements.ts`.
+1. **Specify** – the A1 v0.6 requirements are in `specs/requirements/` and, for the app, in `shared/requirements.ts`.
 2. **Design** – `specs/design.md` refines the A1 architecture into components, API and decisions.
 3. **Tasks** – `specs/task-planning.md` lists the increments.
 4. **Implement** – each increment was implemented with the related spec files as AI context.

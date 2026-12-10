@@ -2,7 +2,7 @@
 
 <!-- The requirement blocks match shared/requirements.ts, which the app shows on its Requirements page. Change both together. -->
 
-Source: A1 specification v0.4, section 4.
+Source: A1 specification v0.6, section 4.
 
 Personal accounts with four roles (nurse, head nurse, doctor, administrator). Every view, change and export of patient data is written to an append-only access log, which answers requests of patients under Article 25 FADP (scenario S4).
 

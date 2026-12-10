@@ -99,7 +99,7 @@ function RequirementsSlide() {
   const done = REQUIREMENTS.filter((r) => r.status === "implemented").length;
   return (
     <Frame
-      kicker={`A1 specification v0.4 · ${fr} functional and ${nfr} non-functional requirements · ${done} implemented, ${REQUIREMENTS.length - done} partly`}
+      kicker={`A1 specification v0.6 · ${fr} functional and ${nfr} non-functional requirements · ${done} implemented, ${REQUIREMENTS.length - done} partly`}
       title="Main requirements"
       className="req-slide"
     >
@@ -416,7 +416,7 @@ function ConclusionSlide() {
           </ul>
         </div>
         <div className="slide-card">
-          <h3>Use of AI: co-engineering with Claude Code</h3>
+          <h3>Use of AI: co-engineering with Claude Code, review also with Gemini</h3>
           <ul>
             <li>
               <b>The AI</b> turned A1 into Markdown specs, drafted design and plan, wrote most of the code and derived the tests from the acceptance criteria,

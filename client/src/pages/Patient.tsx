@@ -17,9 +17,9 @@ type Tab = "overview" | "observations" | "notes" | "alarms";
 /** Patient record, design D screen 2: identity only (C5-NF3), NEWS2 breakdown (C1-F5), trend (C1-F6), activity. */
 export function PatientPage({ admissionId }: { admissionId: string }) {
   const { user } = useSession();
-  const res = useResource<AdmissionDetailDto>(`/admissions/${admissionId}`, [`admission:${admissionId}`, "ward"]);
+  const res = useResource<AdmissionDetailDto>(`/admissions/${admissionId}`, [`admission:${admissionId}`, "ward", "readings"]);
   const [tab, setTab] = useState<Tab>("overview");
-  const [openedAt] = useState(() => new Date());
+  const [openedAt] = useState(() => serverNow());
   const [dialog, setDialog] = useState<"observation" | "discharge" | "monitor" | null>(null);
   const actions = useAlarmActions(() => void res.refresh());
   const now = useNow();

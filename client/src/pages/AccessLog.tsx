@@ -2,6 +2,7 @@ import { useState } from "react";
 import { formatDateTime } from "../../../shared/time";
 import { ROLE_LABEL, type AccessLogEntryDto, type AccessLogPatientDto, type AccessLogVerifyDto } from "../../../shared/types";
 import { api, errorText } from "../lib/api";
+import { EMBED } from "../lib/embed";
 import { useResource } from "../lib/live";
 import { groupNumber } from "../lib/format";
 import { Icon } from "../ui/Icon";
@@ -29,6 +30,30 @@ export function AccessLogPage() {
   const log = useResource<AccessLogEntryDto[]>(`/access-log${qs ? `?${qs}` : ""}`, []);
   const patient = patients.data?.find((p) => p.id === patientId);
 
+  // One request per click, so the export is logged once (a download link could be fetched twice).
+  const [exporting, setExporting] = useState(false);
+  const exportCsv = async () => {
+    setExporting(true);
+    try {
+      const res = await fetch(`/api/access-log.csv${qs ? `?${qs}` : ""}`, {
+        credentials: "same-origin",
+        headers: EMBED ? { "x-careflow-as": EMBED.as } : {},
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? `Export failed (${res.status}).`);
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "careflow-access-log.csv";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      void log.refresh();
+    } catch (err) {
+      toast({ title: "Export failed", text: errorText(err), kind: "error" });
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const check = async () => {
     try {
       const v = await api<AccessLogVerifyDto>("/access-log/verify");
@@ -52,9 +77,9 @@ export function AccessLogPage() {
           <button className="btn" onClick={check}>
             <Icon name="shield" size={18} /> Check integrity
           </button>
-          <a className="btn primary" href={`/api/access-log.csv${qs ? `?${qs}` : ""}`} download onClick={() => setTimeout(() => void log.refresh(), 800)}>
+          <button className="btn primary" onClick={exportCsv} disabled={exporting}>
             <Icon name="download" size={18} /> Export CSV
-          </a>
+          </button>
         </div>
       </div>
 

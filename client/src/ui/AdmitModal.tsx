@@ -66,7 +66,9 @@ export function AdmitModal({ freeBeds, bed, onClose }: { freeBeds: number[]; bed
       const mon = monitors?.find((m) => m.id === form.monitorId)?.serialNumber;
       toast({
         title: `${form.familyName.toUpperCase()}, ${form.givenName} admitted to bed ${form.bed}`,
-        text: `Monitor ${mon} assigned. NEWS2 appears with the first readings.`,
+        text: form.pregnant
+          ? `Monitor ${mon} assigned. NEWS2 is not calculated during pregnancy; the vital signs are shown.`
+          : `Monitor ${mon} assigned. NEWS2 appears with the first readings.`,
         kind: "success",
       });
       void ward?.refresh();
@@ -114,7 +116,8 @@ export function AdmitModal({ freeBeds, bed, onClose }: { freeBeds: number[]; bed
       <div className="form-grid">
         <div className="field">
           <label htmlFor="adm-number">Patient number</label>
-          <input id="adm-number" className="input num" inputMode="numeric" value={form.patientNumber} onChange={(e) => set("patientNumber", e.target.value.replace(/\D/g, ""))} placeholder="e.g. 2041873" />
+          <input id="adm-number" className="input num" inputMode="numeric" value={form.patientNumber} onChange={(e) => set("patientNumber", e.target.value.replace(/\D/g, ""))} placeholder="e.g. 2041873" aria-describedby="adm-number-help" />
+          <span className="help" id="adm-number-help">Digits only, 4 to 12 (letters are left out).</span>
         </div>
         <div className="field">
           <label htmlFor="adm-dob">Date of birth</label>

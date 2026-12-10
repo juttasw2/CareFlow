@@ -383,7 +383,7 @@ function StoryBar({
         <div className="story-side">
           {step.kind === "live" && step.hint && (
             <div className="story-hint">
-              <Icon name="play" size={12} /> <span>Live: {step.hint}</span>
+              <Icon name="info" size={12} /> <span>Try it in the device frame: {step.hint}</span>
             </div>
           )}
           {!!step.reqs?.length && (

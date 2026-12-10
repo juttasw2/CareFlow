@@ -60,6 +60,9 @@ describe("C1-F2 Admit patient and assign monitor", () => {
     const closed = w.services.ctx.store.alarms.byId(alarm.id)!;
     assert.equal(closed.state, "closed");
     assert.equal(closed.closingNote, "Closed automatically at discharge.");
+    // Nobody acknowledged it, so the ward report must not count a response time (C3-F4).
+    assert.equal(closed.acknowledgedAt, null);
+    assert.equal(closed.acknowledgedBy, null);
     assert.equal(w.services.ctx.store.assignments.activeForMonitor(w.monitorId(4)), undefined);
     assert.doesNotThrow(() => w.admit(4, { patientNumber: "3000004" }));
   });

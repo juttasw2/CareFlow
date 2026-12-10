@@ -2,7 +2,7 @@
 
 <!-- The requirement blocks match shared/requirements.ts, which the app shows on its Requirements page. Change both together. -->
 
-Source: A1 specification v0.4, section 4. Every acceptance criterion is measured by an automated test in `tests/integration/nfr.test.ts`; the test prints the measured values (alarm latency, response times).
+Source: A1 specification v0.6, section 4. Every acceptance criterion is measured by an automated test in `tests/integration/nfr.test.ts`; the test prints the measured values (alarm latency, response times).
 
 Legal basis: vital signs and clinical notes are health data, which the revised FADP (in force since 1 September 2023) treats as sensitive personal data. Patients may ask which data is processed about them (Article 25 FADP); staff are bound by professional secrecy (Article 321 Swiss Criminal Code).
 

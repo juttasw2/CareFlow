@@ -102,10 +102,14 @@ test("S4 data protection request: Thomas lists and exports who opened Paul's dat
   await page.getByRole("button", { name: "Check integrity" }).click();
   await expect(page.getByText(/Hash chain intact: \d+ entries/)).toBeVisible();
 
+  const exports = () => page.locator("tbody tr", { hasText: "Access log CSV" }).count();
+  const before = await exports();
   const download = page.waitForEvent("download");
-  await page.getByRole("link", { name: "Export CSV" }).click();
+  await page.getByRole("button", { name: "Export CSV" }).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe("careflow-access-log.csv");
+  // One click is logged as one export.
+  await expect.poll(exports).toBe(before + 1);
 });
 
 test("C4-F2 a nurse cannot open administration pages", async ({ page }) => {

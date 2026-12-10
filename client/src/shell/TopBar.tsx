@@ -37,7 +37,7 @@ export function TopBar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () 
           <Icon name="wifiOff" size={16} /> Reconnecting
         </span>
       )}
-      <Switch checked={showReq} onChange={(v) => setPref("showReq", v)} label="Requirement IDs" />
+      <Switch checked={showReq} onChange={(v) => setPref("showReq", v)} label="Requirement IDs" title="Show the requirement ID (for example C2-F2) next to each function" />
       <span className="divider" />
       {(() => {
         const shift = shiftAt(now);

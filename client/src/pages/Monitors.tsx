@@ -6,6 +6,9 @@ import { useNow, useResource } from "../lib/live";
 import { Icon } from "../ui/Icon";
 import { Empty, ErrorState, Loading, Modal, Req, useToast } from "../ui/kit";
 
+/** C1-F1: the monitor types of the ward to choose from (Jutta's test); another type can still be typed in. */
+const MONITOR_TYPES = ["Bedside monitor BM-5", "Bedside monitor BM-7", "Transport monitor TM-3", "Telemetry transmitter TX-2"];
+
 /** C1-F1 Register monitor (API key shown once), deactivate; C1-F3 rejected readings. */
 export function MonitorsPage() {
   const res = useResource<MonitorDto[]>("/monitors", ["monitors", "ward"]);
@@ -215,7 +218,13 @@ function RegisterModal({ onClose, onSaved }: { onClose: () => void; onSaved: () 
       </div>
       <div className="field">
         <label htmlFor="m-type">Type</label>
-        <input id="m-type" className="input" value={type} onChange={(e) => setType(e.target.value)} />
+        <input id="m-type" className="input" list="m-type-list" value={type} onChange={(e) => setType(e.target.value)} placeholder="Choose a type or enter another" />
+        <datalist id="m-type-list">
+          {MONITOR_TYPES.map((t) => (
+            <option key={t} value={t} />
+          ))}
+        </datalist>
+        <span className="help">The types already on the ward are listed; another type can be typed in.</span>
       </div>
     </Modal>
   );

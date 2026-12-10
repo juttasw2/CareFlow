@@ -91,7 +91,7 @@ export const STEPS: Step[] = [
     kind: "live", chapter: "S3", minute: 420, time: "07:00", title: "Handover, patient by patient",
     transition: "07:00 · the night shift hands over",
     text: "CareFlow prepared a summary for every patient: score and trend, the night's alarms with their notes, and Léa's remarks. Only the nurse checked in for the early shift can confirm; late items go to the head nurse.",
-    hint: "Confirm takeover for Paul",
+    hint: "Confirm takeover for Paul (bed 7)",
     reqs: ["C3-F1", "C3-F2", "C3-F3"], frames: [nadia("/handover")],
   },
   {

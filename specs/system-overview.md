@@ -1,8 +1,8 @@
 # System Overview – CareFlow Release 1
 
-Source: A1 requirements specification v0.4 (sections 1 to 3). This file summarises what the A2 prototype builds; the full models are in the A1 document.
+Source: A1 requirements specification v0.6 (sections 1 to 3). This file summarises what the A2 prototype builds; the full models are in the A1 document.
 
-## 1. Goal or product vision
+## 1. Goal and product vision
 
 **Goal of Release 1:** a web application that lets the nurses and doctors of one hospital ward see which patients are deteriorating, raises an alarm when the early warning score rises, and supports the shift handover.
 
@@ -70,6 +70,6 @@ CareFlow Release 1 has four parts: monitoring and scoring (C1), alarms and escal
 
 Human actors: nurse, head nurse (a specialisation of nurse that also sees the ward report), doctor on duty and administrator. System actor: the (simulated) bedside monitor. *Calculate NEWS2* runs whenever new vital signs or observations arrive; *Raise alarm* extends it when the score is 5 or more or one parameter scores 3; *Escalate to doctor* extends *Raise alarm* when nobody acknowledges within 10 minutes. *Sign in* applies to every human actor. All use cases of the diagram are implemented; [traceability.md](traceability.md) maps them to code and tests.
 
-### Domain model (A1 Figure 3)
+### Domain model (A1 Figure 5, section 4.3)
 
 The **Admission** ties a patient to a bed for the stay and is the "case" that holds all monitoring and handover data (as suggested in the A1 feedback). A **MonitorAssignment** ties a monitor to an admission for a period, so every **VitalSignReading** belongs to the right patient. Readings and **ManualObservations** form the **News2Score**. A score at the threshold causes an **Alarm**, which a user acknowledges and closes. A **Handover** from one nurse to the next has one **HandoverItem** per admission with a remark and a confirmation. Every view of patient data creates an **AccessLogEntry**. The patient's date of birth and pregnancy decide whether NEWS2 applies. The implementation is in `server/src/model.ts` and the schema in `server/src/data/schema.ts`; see [design.md](design.md#domain-model).
