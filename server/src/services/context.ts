@@ -67,7 +67,7 @@ export interface DomainEvents {
   signedOut: [sessionId: string];
   /** An account was changed by an administrator (e.g. deactivated). */
   accountChanged: [userId: Id];
-  alarm: [event: { kind: "raised" | "escalated" | "priority"; alarmId: Id; admissionId: Id; bed: number; priority: AlarmPriority }];
+  alarm: [event: { kind: "raised" | "escalated" | "priority" | "recurred"; alarmId: Id; admissionId: Id; bed: number; priority: AlarmPriority }];
 }
 
 export class EventBus {

@@ -6,7 +6,7 @@
 import { EMBED } from "./embed";
 
 export class ApiError extends Error {
-  constructor(public readonly status: number, message: string, public readonly code?: string) {
+  constructor(public readonly status: number, message: string, public readonly code?: string, public readonly data?: Record<string, unknown>) {
     super(message);
   }
 }
@@ -52,7 +52,7 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
     if (res.status === 401 && (code === "session-expired" || code === "signed-out") && !path.startsWith("/auth/login")) {
       authListener?.(code === "session-expired" ? "expired" : "signed-out", message);
     }
-    throw new ApiError(res.status, message, code);
+    throw new ApiError(res.status, message, code, data ?? undefined);
   }
   return data as T;
 }

@@ -84,7 +84,7 @@ export const REQUIREMENTS: Requirement[] = [
     acceptance: "During a simulator run with 20 planned deteriorations above the threshold, exactly 20 alarms are raised, and none while the score stays below the threshold.",
     scenarios: ["S2"], where: "/alarms", status: "implemented",
     tests: ["tests/unit/alarms.test.ts › C2-F2"],
-    note: "Clarification: after an alarm is closed while the score is still above the threshold, a new alarm is raised only when the risk rises further or after the score first fell below the threshold. Otherwise every 5-second reading would raise a new alarm.",
+    note: "Clarification: after an alarm is closed while the score is still above the threshold, a new alarm is raised only when the risk rises further or after the score first fell below the threshold. Otherwise every 5-second reading would raise a new alarm. Change after the user test (10-Dec-2026): an open alarm that falls below the threshold and rises again alerts the nurses again (message and tone), and the tone repeats every 30 seconds until the alarm is acknowledged.",
   },
   {
     id: "C2-F3", name: "Acknowledge Alarm", category: "C2", kind: "functional",
@@ -104,6 +104,7 @@ export const REQUIREMENTS: Requirement[] = [
     description: "A nurse or a doctor closes an acknowledged or escalated alarm with a mandatory note about the actions taken. Closed alarms remain in the history of the patient and in the handover summary.",
     scenarios: ["S2"], where: "/alarms", status: "implemented",
     tests: ["tests/unit/alarms.test.ts › C2-F5", "tests/e2e/scenarios.spec.ts › S2"],
+    note: "Change after the user test (10-Dec-2026): an alarm that nobody has acknowledged yet is closed by CareFlow itself when the score falls below the threshold, with an automatic note; a new deterioration then raises a new alarm. Acknowledged and escalated alarms are still closed by a person with a note.",
   },
   {
     id: "C3-F1", name: "Generate Handover Summary", category: "C3", kind: "functional",
@@ -137,6 +138,7 @@ export const REQUIREMENTS: Requirement[] = [
     acceptance: "Only a right combination starts a session; the sixth attempt in 15 minutes is refused even with the right password.",
     scenarios: ["S1", "S2", "S3", "S4"], where: "/login", status: "implemented",
     tests: ["tests/unit/auth.test.ts", "tests/integration/api.test.ts › C4-F1", "tests/integration/push.test.ts › C4-F1"],
+    note: "The fifth failed attempt already reports the lock; the sign-in button is then disabled and counts down the 15 minutes (change after the user test, 10-Dec-2026).",
   },
   {
     id: "C4-F2", name: "Role-Based Access", category: "C4", kind: "functional",
@@ -150,6 +152,7 @@ export const REQUIREMENTS: Requirement[] = [
     description: "Administrators create, edit and deactivate user accounts and set their role. A deactivated user cannot sign in anymore, but their entries in alarms, handovers and logs are preserved.",
     scenarios: ["S4"], where: "/admin/users", status: "implemented",
     tests: ["tests/integration/api.test.ts › C4-F3", "tests/integration/push.test.ts › C4-F3"],
+    note: "Change after the user test (10-Dec-2026): every user can change their own password (current password required, at least 8 characters); administrators still set the initial password and reset forgotten ones.",
   },
   {
     id: "C4-F4", name: "Log and View Patient Data Access", category: "C4", kind: "functional",

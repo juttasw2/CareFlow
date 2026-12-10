@@ -50,7 +50,7 @@ export class AuthService {
     const now = this.ctx.clock.now();
     const attempts = this.ctx.store.loginAttempts.get(username);
     if (attempts?.locked_until && new Date(attempts.locked_until) > now) {
-      throw new DomainError(423, SIGN_IN_LOCKED, "locked");
+      throw AuthService.locked(attempts.locked_until, now);
     }
     const user = this.ctx.store.users.byUsername(username);
     dummyHash ??= bcrypt.hashSync("not-a-password", BCRYPT_COST);
@@ -61,10 +61,28 @@ export class AuthService {
       const failures = windowStart === attempts?.first_failure_at ? attempts.failures + 1 : 1;
       const locked = failures >= MAX_FAILED_ATTEMPTS ? addMs(now, LOCK_MINUTES * MINUTE) : null;
       this.ctx.store.loginAttempts.save(username, failures, windowStart, locked);
-      throw new DomainError(401, SIGN_IN_FAILED, "invalid");
+      // The fifth failure locks the account at once, so the sign-in page can say so and disable the button.
+      if (locked) throw AuthService.locked(locked, now);
+      throw new DomainError(401, SIGN_IN_FAILED, "invalid", { attemptsLeft: MAX_FAILED_ATTEMPTS - failures });
     }
     this.ctx.store.loginAttempts.clear(username);
     return user!;
+  }
+
+  /** 423 with the seconds until the lock ends, so the sign-in page can count down (C4-F1). */
+  private static locked(lockedUntil: string, now: Date): DomainError {
+    const retryAfterSeconds = Math.max(1, Math.ceil((new Date(lockedUntil).getTime() - now.getTime()) / 1000));
+    return new DomainError(423, SIGN_IN_LOCKED, "locked", { retryAfterSeconds });
+  }
+
+  /** Every user changes their own password; the current password is required (C4-F3, C5-NF1). */
+  changeOwnPassword(actor: Actor, current: string, next: string): void {
+    const user = this.ctx.store.users.byId(actor.id);
+    if (!user || !user.active) throw new DomainError(401, "Please sign in.", "signed-out");
+    if (!bcrypt.compareSync(current ?? "", user.passwordHash)) throw new DomainError(422, "The current password is not correct.", "wrong-password");
+    if (typeof next !== "string" || next.length < 8) throw new DomainError(422, "The new password needs at least 8 characters.");
+    if (next === current) throw new DomainError(422, "Choose a new password that differs from the current one.");
+    this.ctx.store.users.update({ ...user, passwordHash: hashPassword(next) });
   }
 
   actor(user: User): Actor {

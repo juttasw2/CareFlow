@@ -116,17 +116,22 @@ export function Modal({
   tone?: "red" | "blue";
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  // Runs once when the dialog opens. Callers pass a new onClose on every render (the live pages
+  // re-render every few seconds), so depending on it would move the focus back to the first field
+  // while the nurse is typing in another one.
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     const first = ref.current?.querySelector<HTMLElement>("input:not([type=hidden]):not([disabled]), textarea, select");
     (first ?? ref.current)?.focus();
-    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const key = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
     document.addEventListener("keydown", key);
     return () => {
       document.removeEventListener("keydown", key);
       prev?.focus?.();
     };
-  }, [onClose]);
+  }, []);
   return (
     <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`modal${wide ? " wide" : ""}`} role="dialog" aria-modal="true" ref={ref} tabIndex={-1}>

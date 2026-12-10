@@ -67,7 +67,7 @@ Start the server with `npm run present` (production build: the app loads in abou
 
 The code slide reads the real source file, so the excerpts always match the repository. The presentation is loaded only on `/present`; the app itself does not contain it.
 
-Outside the presentation the app works as usual: sign in as any demo account. The story clock stays where the presentation left it.
+Outside the presentation the app works as usual: sign in as any demo account. Signing in (or restarting the server) starts the story clock again from where the presentation left it, so readings, trends and the 10-minute escalation move with real time.
 
 **PDF handout.** With the server running, `npm run present:pdf` saves all 12 steps as `CareFlow-presentation.pdf`, one page per step and without buttons or click hints (the same view as `/present?export`).
 

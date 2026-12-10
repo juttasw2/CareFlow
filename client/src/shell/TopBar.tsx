@@ -3,7 +3,8 @@ import { isClinical, useSession, useWard } from "../lib/context";
 import { useLiveConnected, useNow } from "../lib/live";
 import { setPref, usePref } from "../lib/prefs";
 import { navigate } from "../lib/router";
-import { unlockAudio } from "../lib/sound";
+import { useSyncExternalStore } from "react";
+import { audioReady, playAlarm, subscribeAudio, unlockAudio } from "../lib/sound";
 import { Icon } from "../ui/Icon";
 import { Switch, useToast } from "../ui/kit";
 
@@ -13,6 +14,7 @@ export function TopBar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () 
   const now = useNow();
   const showReq = usePref("showReq");
   const sound = usePref("sound");
+  const audioOk = useSyncExternalStore(subscribeAudio, audioReady);
   const connected = useLiveConnected();
   const toast = useToast();
   const clinical = isClinical(user.role);
@@ -53,14 +55,22 @@ export function TopBar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () 
           <button
             className={`icon-btn${sound ? " on" : ""}`}
             aria-label={sound ? "Alarm sound on" : "Alarm sound off"}
-            title={sound ? "Alarm sound on" : "Alarm sound off"}
+            title={sound ? (audioOk ? "Alarm sound on" : "Alarm sound on: click anywhere on the page to allow sound") : "Alarm sound off"}
             onClick={() => {
-              if (!sound) unlockAudio();
+              if (!sound) {
+                unlockAudio();
+                setTimeout(() => playAlarm("medium"), 50); // a test tone, so the nurse knows the volume is up
+              }
               setPref("sound", !sound);
-              toast({ title: sound ? "Alarm sound off" : "Alarm sound on", text: sound ? undefined : "New and escalated alarms play a tone on this device.", kind: "info" });
+              toast({
+                title: sound ? "Alarm sound off" : "Alarm sound on",
+                text: sound ? "This device stays silent when an alarm is raised." : "New alarms play a tone on this device, repeated every 30 s until acknowledged.",
+                kind: "info",
+              });
             }}
           >
             <Icon name={sound ? "volume" : "volumeOff"} />
+            {sound && !audioOk && <span className="dot" title="Click anywhere to allow sound" />}
           </button>
           <button className="icon-btn" aria-label={`${open.length} open alarms`} title={`${open.length} open alarms`} onClick={() => navigate(user.role === "doctor" ? "/escalations" : "/alarms")}>
             <Icon name="bell" />

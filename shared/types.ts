@@ -333,7 +333,7 @@ export interface DemoDto {
 export type PushMessage =
   | { type: "hello"; now: string }
   | { type: "changed"; topics: string[]; now: string }
-  | { type: "alarm"; event: "raised" | "escalated" | "priority"; alarmId: string; bed: number; priority: AlarmPriority; now: string }
+  | { type: "alarm"; event: "raised" | "escalated" | "priority" | "recurred"; alarmId: string; bed: number; priority: AlarmPriority; now: string }
   | { type: "reload"; reason: string };
 
 export interface ApiError {

@@ -199,6 +199,44 @@ describe("C2-F5 Close alarm with note", () => {
     assert.equal(open(w, a.id)?.priority, "high", "higher level: new alarm");
   });
 
+  it("an alarm nobody acknowledged stops by itself when the score falls below the threshold", () => {
+    const w = world();
+    const a = w.admit(7);
+    w.send(7, SCORE_6);
+    const id = open(w, a.id)!.id;
+    w.clock.advanceSeconds(5);
+    w.send(7, {}); // 0
+    assert.equal(open(w, a.id), undefined);
+    const closed = all(w, a.id).find((x) => x.id === id)!;
+    assert.equal(closed.state, "closed");
+    assert.equal(closed.closedBy, null);
+    assert.match(closed.closingNote ?? "", /below the alarm threshold/);
+    // A second deterioration raises a new alarm.
+    w.clock.advanceSeconds(5);
+    w.send(7, SCORE_6);
+    assert.ok(open(w, a.id));
+    assert.notEqual(open(w, a.id)!.id, id);
+  });
+
+  it("an acknowledged alarm stays open below the threshold and alerts again when the score rises again", () => {
+    const w = world();
+    const a = w.admit(7);
+    w.send(7, SCORE_6);
+    const id = open(w, a.id)!.id;
+    w.services.alarms.acknowledge(w.actor("u-lea"), id);
+    const events: string[] = [];
+    w.services.ctx.events.on("alarm", (e) => events.push(e.kind));
+    w.clock.advanceSeconds(5);
+    w.send(7, {}); // 0
+    assert.equal(open(w, a.id)?.id, id, "a nurse is on it: she closes it with a note");
+    w.clock.advanceSeconds(5);
+    w.send(7, SCORE_6);
+    assert.deepEqual(events, ["recurred"]);
+    w.clock.advanceSeconds(5);
+    w.send(7, SCORE_6);
+    assert.deepEqual(events, ["recurred"], "no repeat while the score stays above the threshold");
+  });
+
   it("a score below the threshold re-arms the alarm", () => {
     const w = world();
     const a = w.admit(7);

@@ -149,7 +149,7 @@ export class ScoringService {
       };
       score = { ...row, id: store.scores.insert(row) };
     }
-    this.alarms.onScore(adm, score);
+    this.alarms.onScore(adm, score, same ? undefined : previous);
     this.ctx.events.emit("changed", same ? ["readings"] : ["ward", "readings", `admission:${adm.id}`, "handover"]);
     return score;
   }

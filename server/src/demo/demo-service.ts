@@ -24,18 +24,29 @@ export class DemoService {
   }
 
   /**
-   * Restores the story where it was before the restart; time stays stopped unless it was running.
+   * Restores the story where it was before the restart and lets the story clock run from there.
+   * Only the presentation stops the clock (on a live step); using the app starts it again.
    * An empty database gets scenario S2.
    */
   start() {
     const meta = this.store.meta;
-    if (!meta.get("story_day")) {
-      this.load("S2");
-      return;
+    if (!meta.get("story_day")) this.load("S2");
+    else {
+      const frozen = meta.get("clock_frozen_at");
+      if (frozen) this.clock.freezeAt(new Date(frozen));
+      else this.clock.setOffset(Number(meta.get("clock_offset_ms") ?? 0));
     }
-    const frozen = meta.get("clock_frozen_at");
-    if (frozen) this.clock.freezeAt(new Date(frozen));
-    else this.clock.setOffset(Number(meta.get("clock_offset_ms") ?? 0));
+    this.resume();
+  }
+
+  /**
+   * Lets a stopped story clock run again from where it stands (called on start and on every sign-in).
+   * With a stopped clock every reading and observation gets the same time, so trends and the
+   * 10-minute escalation would not move.
+   */
+  resume() {
+    if (!this.clock.isFrozen) return;
+    this.setRunning(true);
   }
 
   load(scene: string): DemoDto {

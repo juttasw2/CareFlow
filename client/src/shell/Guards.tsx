@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
+import { EMBED } from "../lib/embed";
 import { isClinical, useSession, useWard } from "../lib/context";
 import { useLiveMessages } from "../lib/live";
 import { getPref } from "../lib/prefs";
@@ -56,25 +57,60 @@ export function IdleGuard({ onExpire }: { onExpire: () => void }) {
   );
 }
 
-/** Shows new and escalated alarms as they happen, with an optional tone (C2-F2, C2-F4). */
+/** Seconds between reminder tones while an alarm is waiting for a nurse (C2-F2: alarm with sound). */
+const REMINDER_MS = 30_000;
+
+/** Shows new and escalated alarms as they happen, with a tone (C2-F2, C2-F4). */
 export function AlarmNotifier() {
   const { user } = useSession();
   const { ward } = useWard();
   const toast = useToast();
+  const lastTone = useRef(0);
+  const warnedBlocked = useRef(false);
+
+  const tone = (priority: "medium" | "high") => {
+    // The presentation plays the tones itself; its device frames stay quiet.
+    if (EMBED || !getPref("sound")) return;
+    lastTone.current = Date.now();
+    if (!playAlarm(priority) && !warnedBlocked.current) {
+      warnedBlocked.current = true;
+      toast({ title: "Alarm sound is blocked", text: "The browser plays sound only after you click or type on the page once.", kind: "info" });
+    }
+  };
+
   useLiveMessages((msg) => {
     if (msg.type !== "alarm" || !isClinical(user.role)) return;
-    if (user.role === "doctor" && msg.event === "raised" && msg.priority !== "high") return;
+    if (user.role === "doctor" && msg.event !== "escalated" && msg.priority !== "high") return;
     const tile = ward?.data?.tiles.find((t) => t.bed === msg.bed);
     const who = tile ? `Bed ${msg.bed}, ${tile.patient.displayName}` : `Bed ${msg.bed}`;
     const title =
-      msg.event === "escalated" ? `Escalated to the doctor: ${who}` : msg.event === "priority" ? `High priority: ${who}` : `New alarm: ${who}`;
+      msg.event === "escalated" ? `Escalated to the doctor: ${who}`
+        : msg.event === "priority" ? `High priority: ${who}`
+          : msg.event === "recurred" ? `Alarm again: ${who}`
+            : `New alarm: ${who}`;
     toast({
       title,
-      text: msg.priority === "high" ? "NEWS2 7 or more. Emergency assessment." : "NEWS2 alarm. Please assess the patient.",
+      text: msg.event === "recurred"
+        ? "NEWS2 is above the alarm threshold again. The alarm is still open."
+        : msg.priority === "high" ? "NEWS2 7 or more. Emergency assessment." : "NEWS2 alarm. Please assess the patient.",
       kind: "alarm",
       action: tile ? { label: "Open patient", onClick: () => navigate(`/patients/${tile.admissionId}`) } : undefined,
     });
-    if (getPref("sound")) playAlarm(msg.priority);
+    tone(msg.priority);
   });
+
+  // Reminder: while an alarm is not acknowledged, nurses hear the tone again every 30 seconds.
+  const waiting = user.role === "doctor" ? [] : (ward?.data?.openAlarms ?? []).filter((a) => !a.acknowledgedAt);
+  const waitingPriority = waiting.length === 0 ? null : waiting.some((a) => a.priority === "high") ? "high" : "medium";
+  const toneRef = useRef(tone);
+  toneRef.current = tone;
+  useEffect(() => {
+    if (!waitingPriority || !isClinical(user.role)) return;
+    const t = setInterval(() => {
+      if (Date.now() - lastTone.current >= REMINDER_MS - 500) toneRef.current(waitingPriority);
+    }, 1000);
+    return () => clearInterval(t);
+  }, [waitingPriority, user.role]);
+
   return null;
 }

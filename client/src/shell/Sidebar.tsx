@@ -6,7 +6,9 @@ import { EMBED } from "../lib/embed";
 import { serverNow } from "../lib/live";
 import { Link, useLocation } from "../lib/router";
 import { Icon, Logo, type IconName } from "../ui/Icon";
+import { useState } from "react";
 import { Avatar, Req } from "../ui/kit";
+import { PasswordModal } from "../ui/PasswordModal";
 
 interface NavItem {
   to: string;
@@ -20,6 +22,7 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
   const { user, meta, signOut } = useSession();
   const { ward, shifts } = useWard();
   const { path } = useLocation();
+  const [changingPassword, setChangingPassword] = useState(false);
   const openAlarms = ward?.data?.openAlarms.length ?? 0;
   const mine = ward?.data?.openAlarms.filter((a) => a.state === "escalated" && a.escalatedTo === user.displayName && !a.closedAt).length ?? 0;
 
@@ -116,9 +119,14 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
               </div>
             </div>
             {!EMBED && (
-              <button className="icon-btn" onClick={signOut} aria-label="Sign out" title="Sign out">
-                <Icon name="logout" />
-              </button>
+              <span className="row" style={{ gap: 2 }}>
+                <button className="icon-btn" onClick={() => setChangingPassword(true)} aria-label="Change password" title="Change password">
+                  <Icon name="key" />
+                </button>
+                <button className="icon-btn" onClick={signOut} aria-label="Sign out" title="Sign out">
+                  <Icon name="logout" />
+                </button>
+              </span>
             )}
           </div>
           <div className="idle-note">
@@ -126,6 +134,7 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
           </div>
         </div>
       </div>
+      {changingPassword && <PasswordModal onClose={() => setChangingPassword(false)} />}
     </aside>
   );
 }

@@ -23,7 +23,7 @@ A score of 5 or more, or 3 points in a single parameter (red score), raises an a
 - **In the app:** `/alarms`
 - **Verified by:** `tests/unit/alarms.test.ts › C2-F2`
 - **Status:** implemented
-- **Note:** Clarification: after an alarm is closed while the score is still above the threshold, a new alarm is raised only when the risk rises further or after the score first fell below the threshold. Otherwise every 5-second reading would raise a new alarm.
+- **Note:** Clarification: after an alarm is closed while the score is still above the threshold, a new alarm is raised only when the risk rises further or after the score first fell below the threshold. Otherwise every 5-second reading would raise a new alarm. Change after the user test (10-Dec-2026): an open alarm that falls below the threshold and rises again alerts the nurses again (message and tone), and the tone repeats every 30 seconds until the alarm is acknowledged.
 
 ## C2-F3 – Acknowledge Alarm
 
@@ -49,3 +49,4 @@ A score of 5 or more, or 3 points in a single parameter (red score), raises an a
 - **In the app:** `/alarms`
 - **Verified by:** `tests/unit/alarms.test.ts › C2-F5`; `tests/e2e/scenarios.spec.ts › S2`
 - **Status:** implemented
+- **Note:** Change after the user test (10-Dec-2026): an alarm that nobody has acknowledged yet is closed by CareFlow itself when the score falls below the threshold, with an automatic note; a new deterioration then raises a new alarm. Acknowledged and escalated alarms are still closed by a person with a note.

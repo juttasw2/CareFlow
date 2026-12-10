@@ -85,6 +85,8 @@ export function createApiRouter(services: Services, demo: DemoService | undefine
   // C4-F1 Sign in
   add("post", "/auth/login", "public", async (req) => {
     const user = services.auth.signIn(str(req.body?.username), str(req.body?.password));
+    // Outside the presentation the story clock runs with real time, so readings, trends and timers move.
+    demo?.resume();
     await new Promise<void>((resolve, reject) => req.session.regenerate((err) => (err ? reject(err) : resolve())));
     req.session.userId = user.id;
     req.session.lastActivity = realNow();
@@ -96,6 +98,12 @@ export function createApiRouter(services: Services, demo: DemoService | undefine
     const sessionId = req.sessionID;
     await new Promise<void>((resolve) => req.session.destroy(() => resolve()));
     services.ctx.events.emit("signedOut", sessionId);
+    return { ok: true };
+  });
+
+  // C4-F3: users change their own password (administrators still set initial and reset passwords).
+  add("post", "/auth/password", ALL_ROLES, (req, _res, actor) => {
+    services.auth.changeOwnPassword(actor, str(req.body?.currentPassword), str(req.body?.newPassword));
     return { ok: true };
   });
 

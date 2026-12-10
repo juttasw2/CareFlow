@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { BCRYPT_COST, SIGN_IN_FAILED, SIGN_IN_LOCKED } from "../../server/src/services/auth";
+import { DomainError } from "../../server/src/model";
 import { PASSWORD, world } from "../helpers";
 
 const status = (code: number) => (e: Error & { status?: number }) => e.status === code;
@@ -20,7 +21,9 @@ describe("C4-F1 Sign in", () => {
 
   it("blocks sign-in for 15 minutes after 5 failed attempts, even with the right password", () => {
     const w = world();
-    for (let i = 0; i < 5; i++) assert.throws(() => w.services.auth.signIn("lea", "wrong"), status(401));
+    for (let i = 0; i < 4; i++) assert.throws(() => w.services.auth.signIn("lea", "wrong"), status(401));
+    // The fifth failure locks at once and says so, so the sign-in page can disable the button.
+    assert.throws(() => w.services.auth.signIn("lea", "wrong"), (e: unknown) => e instanceof DomainError && e.status === 423 && e.details?.retryAfterSeconds === 900);
     assert.throws(() => w.services.auth.signIn("lea", PASSWORD), { message: SIGN_IN_LOCKED });
     w.clock.advanceMinutes(14);
     assert.throws(() => w.services.auth.signIn("lea", PASSWORD), status(423));
@@ -40,7 +43,8 @@ describe("C4-F1 Sign in", () => {
 
   it("an unknown user name is locked the same way, so the response does not reveal it", () => {
     const w = world();
-    for (let i = 0; i < 5; i++) assert.throws(() => w.services.auth.signIn("ghost", "x"), status(401));
+    for (let i = 0; i < 4; i++) assert.throws(() => w.services.auth.signIn("ghost", "x"), status(401));
+    assert.throws(() => w.services.auth.signIn("ghost", "x"), status(423));
     assert.throws(() => w.services.auth.signIn("ghost", "x"), status(423));
   });
 
@@ -80,6 +84,17 @@ describe("C4-F3 Manage user accounts", () => {
     assert.equal(w.services.auth.signIn("nadia", "new-password").role, "head_nurse");
     w.services.auth.update(w.actor("u-thomas"), "u-nadia", { active: false });
     assert.equal(w.services.ctx.store.notes.forAdmission(a.id).length, 1);
+  });
+
+  it("every user changes their own password with the current one", () => {
+    const w = world();
+    const lea = w.actor("u-lea");
+    assert.throws(() => w.services.auth.changeOwnPassword(lea, "wrong", "new-password"), status(422));
+    assert.throws(() => w.services.auth.changeOwnPassword(lea, PASSWORD, "short"), status(422));
+    w.services.auth.changeOwnPassword(lea, PASSWORD, "new-password");
+    assert.throws(() => w.services.auth.signIn("lea", PASSWORD), status(401));
+    assert.equal(w.services.auth.signIn("lea", "new-password").id, "u-lea");
+    assert.ok(w.services.ctx.store.users.byId("u-lea")!.passwordHash.startsWith(`$2b$${BCRYPT_COST}$`) || w.services.ctx.store.users.byId("u-lea")!.passwordHash.startsWith(`$2a$${BCRYPT_COST}$`));
   });
 
   it("an administrator cannot deactivate the own account or change the own role", () => {

@@ -58,7 +58,7 @@ export function alarmDto(ctx: ServiceContext, a: Alarm, name = nameResolver(ctx)
     triggerSummary: a.triggerSummary, priorityRaisedAt: a.priorityRaisedAt,
     acknowledgedAt: a.acknowledgedAt, acknowledgedBy: name(a.acknowledgedBy),
     escalatedAt: a.escalatedAt, escalatedTo: name(a.escalatedTo),
-    closedAt: a.closedAt, closedBy: name(a.closedBy), closingNote: a.closingNote,
+    closedAt: a.closedAt, closedBy: a.closedAt ? (name(a.closedBy) ?? "CareFlow (automatic)") : null, closingNote: a.closingNote,
     escalationDueAt: a.state === "raised" && a.priority === "medium" ? addMs(a.raisedAt, ESCALATION_MINUTES * MINUTE) : null,
   };
 }

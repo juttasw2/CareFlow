@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import type { MetaDto, Role, SessionDto } from "../../../shared/types";
 import { ROLE_LABEL } from "../../../shared/types";
-import { errorText, post } from "../lib/api";
+import { ApiError, errorText, post } from "../lib/api";
 import { Icon, Logo } from "../ui/Icon";
 import { Avatar, Req } from "../ui/kit";
 
@@ -20,6 +20,16 @@ export function LoginPage({ meta, notice, onSignedIn }: { meta: MetaDto; notice:
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** C4-F1: user name → end of its 15-minute lock, so the button is disabled and counts down. */
+  const [locks, setLocks] = useState<Record<string, number>>({});
+  const [, tick] = useState(0);
+  const lockedUntil = locks[username.trim().toLowerCase()] ?? 0;
+  const lockLeft = Math.max(0, lockedUntil - Date.now());
+  useEffect(() => {
+    if (lockLeft <= 0) return;
+    const t = setInterval(() => tick((x) => x + 1), 1000);
+    return () => clearInterval(t);
+  }, [lockLeft > 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const signIn = async (u: string, p: string) => {
     setBusy(true);
@@ -27,11 +37,20 @@ export function LoginPage({ meta, notice, onSignedIn }: { meta: MetaDto; notice:
     try {
       onSignedIn(await post<SessionDto>("/auth/login", { username: u, password: p }));
     } catch (err) {
-      setError(errorText(err));
+      if (err instanceof ApiError && err.code === "locked") {
+        const seconds = Number(err.data?.retryAfterSeconds ?? 900);
+        setLocks((l) => ({ ...l, [u.trim().toLowerCase()]: Date.now() + seconds * 1000 }));
+      }
+      const left = err instanceof ApiError ? Number(err.data?.attemptsLeft ?? NaN) : NaN;
+      setError(errorText(err) + (left > 0 && left <= 2 ? ` ${left} attempt${left === 1 ? "" : "s"} left before the account is locked for 15 minutes.` : ""));
       setPassword("");
     } finally {
       setBusy(false);
     }
+  };
+  const mmss = (ms: number) => {
+    const s = Math.ceil(ms / 1000);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -73,8 +92,12 @@ export function LoginPage({ meta, notice, onSignedIn }: { meta: MetaDto; notice:
           <label htmlFor="password">Password</label>
           <input id="password" className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
-        <button className="btn primary lg block" disabled={busy || !username || !password}>
-          {busy ? "Signing in…" : "Sign in"}
+        <button className="btn primary lg block" disabled={busy || !username || !password || lockLeft > 0}>
+          {busy ? "Signing in…" : lockLeft > 0 ? (
+            <>
+              <Icon name="lock" size={16} /> Locked, try again in {mmss(lockLeft)}
+            </>
+          ) : "Sign in"}
         </button>
         <p className="small muted row wrap" style={{ gap: 6 }}>
           <Icon name="lock" size={14} /> Shared tablets lock after 15 minutes without use. Five wrong passwords lock the account for 15
@@ -93,7 +116,7 @@ export function LoginPage({ meta, notice, onSignedIn }: { meta: MetaDto; notice:
           </div>
           <div className="persona-list">
             {PERSONAS.map((p) => (
-              <button key={p.username} type="button" className="persona" disabled={busy} onClick={() => void signIn(p.username, DEMO_PASSWORD)}>
+              <button key={p.username} type="button" className="persona" disabled={busy || (locks[p.username] ?? 0) > Date.now()} onClick={() => void signIn(p.username, DEMO_PASSWORD)}>
                 <Avatar name={p.name} role={p.role} size="lg" />
                 <span className="info">
                   <b>

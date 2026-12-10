@@ -121,7 +121,7 @@ export function createApp(opts: AppOptions): CareFlowApp {
   // Maps domain errors to HTTP status codes; hides internals of unexpected errors.
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     if (err instanceof DomainError) {
-      res.status(err.status).json({ error: err.message, code: err.code });
+      res.status(err.status).json({ ...err.details, error: err.message, code: err.code });
       return;
     }
     if (err instanceof SyntaxError && "body" in (err as object)) {

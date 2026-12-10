@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 type Prefs = { showReq: boolean; sound: boolean; wardView: "tiles" | "list"; dockOpen: boolean };
 
 const KEY = "careflow.prefs";
-const DEFAULTS: Prefs = { showReq: true, sound: false, wardView: "tiles", dockOpen: true };
+const DEFAULTS: Prefs = { showReq: true, sound: true, wardView: "tiles", dockOpen: true };
 const listeners = new Set<() => void>();
 
 let prefs: Prefs = (() => {

@@ -130,7 +130,9 @@ export function PatientPage({ admissionId }: { admissionId: string }) {
 
       {dialog === "observation" && <ObservationModal d={d} onClose={() => setDialog(null)} onSaved={() => (setDialog(null), void res.refresh())} />}
       {dialog === "discharge" && <DischargeModal d={d} onClose={() => setDialog(null)} />}
-      {dialog === "monitor" && <MonitorModal d={d} onClose={() => setDialog(null)} onSaved={() => (setDialog(null), void res.refresh())} />}
+      {dialog === "monitor" && (
+        <MonitorModal d={d} onClose={() => setDialog(null)} onSaved={() => (setDialog(null), void res.refresh())} onDischarge={() => setDialog("discharge")} />
+      )}
       {actions.dialog}
     </main>
   );
@@ -607,6 +609,10 @@ function ObservationModal({ d, onClose, onSaved }: { d: AdmissionDetailDto; onCl
       {error && <div className="form-error">{error}</div>}
       <div className="field">
         <span className="label">Consciousness (ACVPU)</span>
+        <span className="help">
+          ACVPU is one scale: choose the level that describes the patient's response best. A patient who is newly confused and responds only
+          to pain is recorded as Pain. Every level except Alert scores 3 points, so a second level would not change NEWS2.
+        </span>
         <div className="choice-row">
           {ACVPU.map((x) => (
             <label key={x} className={`choice${c === x ? " on" : ""}`}>
@@ -668,7 +674,7 @@ function DischargeModal({ d, onClose }: { d: AdmissionDetailDto; onClose: () => 
   );
 }
 
-function MonitorModal({ d, onClose, onSaved }: { d: AdmissionDetailDto; onClose: () => void; onSaved: () => void }) {
+function MonitorModal({ d, onClose, onSaved, onDischarge }: { d: AdmissionDetailDto; onClose: () => void; onSaved: () => void; onDischarge: () => void }) {
   const [free, setFree] = useState<FreeMonitorDto[] | null>(null);
   const [id, setId] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -712,6 +718,16 @@ function MonitorModal({ d, onClose, onSaved }: { d: AdmissionDetailDto; onClose:
       }
     >
       {error && <div className="form-error">{error}</div>}
+      {d.monitor && (
+        <p className="small muted">
+          Removing the monitor keeps the patient on the ward without vital signs, for example during an examination elsewhere. The tile
+          shows "No monitor" with the last values, and NEWS2 pauses once they are older than 15 minutes. If the patient leaves the ward,{" "}
+          <button type="button" className="link-btn" onClick={onDischarge}>
+            discharge the patient
+          </button>{" "}
+          instead: the monitor is freed and the tile disappears.
+        </p>
+      )}
       <div className="field">
         <label htmlFor="mon">Free monitor</label>
         <select id="mon" className="input" value={id} onChange={(e) => setId(e.target.value)}>

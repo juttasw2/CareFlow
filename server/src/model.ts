@@ -191,7 +191,7 @@ export interface Actor {
 
 /** Error with an HTTP status, raised by services and mapped by the web layer. */
 export class DomainError extends Error {
-  constructor(public readonly status: number, message: string, public readonly code?: string) {
+  constructor(public readonly status: number, message: string, public readonly code?: string, public readonly details?: Record<string, unknown>) {
     super(message);
   }
 }

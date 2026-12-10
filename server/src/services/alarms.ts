@@ -21,16 +21,23 @@ export const MAX_NOTE_LENGTH = 1000;
 export class AlarmService {
   constructor(private readonly ctx: ServiceContext, private readonly shifts: ShiftService) {}
 
-  /** Called for every new or confirmed NEWS2 score of an admission (C2-F2). */
-  onScore(admission: Admission, score: News2Score) {
+  /**
+   * Called for every new or confirmed NEWS2 score of an admission (C2-F2). `previous` is the score
+   * before this one (undefined when the score did not change).
+   */
+  onScore(admission: Admission, score: News2Score, previous?: News2Score) {
     const level = alarmLevel(score);
     if (level === null) return; // incomplete score: no alarm, the dashboard shows "values missing"
-    if (level === 0) {
-      if (admission.alarmSuppressedLevel !== 0) this.ctx.store.admissions.setSuppressedLevel(admission.id, 0);
-      return;
-    }
     const now = this.ctx.clock.now();
     const open = this.ctx.store.alarms.openFor(admission.id);
+    if (level === 0) {
+      if (admission.alarmSuppressedLevel !== 0) this.ctx.store.admissions.setSuppressedLevel(admission.id, 0);
+      // An alarm nobody has taken up yet stops by itself when the score falls below the threshold
+      // (a short deterioration or an artefact). Once a nurse acknowledged it or a doctor was called,
+      // a person closes it with a note about what was done (C2-F5).
+      if (open && open.state === "raised") this.autoClose(open, admission, score, now);
+      return;
+    }
     if (open) {
       if (level === 2 && open.priority === "medium") {
         open.priority = "high";
@@ -38,6 +45,10 @@ export class AlarmService {
         if (!open.escalatedAt) this.escalate(open, now);
         this.ctx.store.alarms.update(open);
         this.emit("priority", open, admission);
+      } else if (previous && alarmLevel(previous) === 0) {
+        // The score had fallen below the threshold and rises again while the alarm is still open:
+        // the nurses are alerted again (sound and message) instead of hearing nothing.
+        this.emit("recurred", open, admission);
       }
       return;
     }
@@ -56,6 +67,15 @@ export class AlarmService {
     this.ctx.store.alarms.insert(alarm);
     this.emit("raised", alarm, admission);
     if (alarm.escalatedAt) this.emit("escalated", alarm, admission);
+  }
+
+  private autoClose(a: Alarm, admission: Admission, score: News2Score, now: Date) {
+    a.state = "closed";
+    a.closedAt = now.toISOString();
+    a.closedBy = null;
+    a.closingNote = `Closed by CareFlow: NEWS2 fell to ${score.total ?? 0}, below the alarm threshold, before anyone acknowledged the alarm.`;
+    this.ctx.store.alarms.update(a);
+    this.ctx.events.emit("changed", ["ward", "alarms", `admission:${admission.id}`, "handover"]);
   }
 
   /** "SpO₂ 92 (2), RR 23 (2), HR 112 (2)": the parameters that scored, highest first. */
@@ -147,7 +167,7 @@ export class AlarmService {
     return a;
   }
 
-  private emit(kind: "raised" | "escalated" | "priority", a: Alarm, adm: Admission) {
+  private emit(kind: "raised" | "escalated" | "priority" | "recurred", a: Alarm, adm: Admission) {
     this.ctx.events.emit("alarm", { kind, alarmId: a.id, admissionId: a.admissionId, bed: adm.bed, priority: a.priority });
     this.ctx.events.emit("changed", ["ward", "alarms", `admission:${a.admissionId}`]);
   }
