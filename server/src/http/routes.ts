@@ -281,6 +281,9 @@ export function createApiRouter(services: Services, demo: DemoService | undefine
     add("get", "/demo", "public", () => demo.status());
     add("post", "/demo/load", "public", (req) => demo.load(str(req.body?.scene)));
     add("post", "/demo/goto", "public", (req) => demo.goto(Number(req.body?.minute), typeof req.body?.scene === "string" ? req.body.scene : null));
+    // The presentation asks for its live steps when it opens, so moving to a step is instant.
+    add("post", "/demo/prepare", "public", (req) =>
+      demo.prepare(Array.isArray(req.body?.minutes) ? req.body.minutes.map(Number) : []));
     add("post", "/demo/advance", "public", (req) => demo.advance(Number(req.body?.minutes)));
     add("post", "/demo/clock", "public", (req) => demo.setRunning(req.body?.running === true));
     // Opening the app outside the presentation lets a story clock the presentation stopped run again (C1-F6).

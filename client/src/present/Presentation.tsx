@@ -53,6 +53,10 @@ export function Presentation() {
 
   useEffect(() => {
     document.title = "CareFlow · Presentation";
+    // Preload: the server prepares the ward for every live step in the background while the
+    // introduction runs, so the next button does not have to wait for the night to be replayed.
+    const minutes = STEPS.flatMap((s) => (s.kind === "live" ? [s.minute] : []));
+    void post("/demo/prepare", { minutes }).catch(() => undefined);
     api<DemoDto>("/demo")
       .then((d) => {
         setDemo(d);

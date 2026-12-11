@@ -1,10 +1,17 @@
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { formatTime } from "../../../shared/time";
+import { Db } from "../data/db";
+import { createServices } from "../services";
+import { SystemClock } from "../services/context";
 import type { DemoDto } from "../../../shared/types";
 import { DomainError } from "../model";
-import type { SystemClock } from "../services/context";
 import type { Services } from "../services";
 import { buildStory, SCENES, STORY_RANGE, storyDay, storyMinute, storyTime } from "./scenes";
 import { demoApiKey, PATIENT_BY_NUMBER, PATIENTS, readingsAt, vitalsAt } from "./story";
+
+const snapshotKey = (day: string, minute: number) => `${day}_${minute}`;
 
 export interface MonitorFeed {
   apiKey: string;
@@ -64,13 +71,95 @@ export class DemoService {
       throw new DomainError(422, `Choose a story minute from ${STORY_RANGE.min} to ${STORY_RANGE.max}.`);
     }
     const day = storyDay(new Date());
-    buildStory(this.services, this.clock, minute, day);
+    const snapshot = this.snapshots.get(snapshotKey(day, minute));
+    if (snapshot && existsSync(snapshot)) {
+      this.store.db.restoreFrom(snapshot);
+      this.clock.freezeAt(storyTime(day, minute));
+    } else {
+      buildStory(this.services, this.clock, minute, day);
+      this.keepSnapshot(day, minute, this.store.db);
+    }
     this.store.meta.set("story_day", day);
     this.store.meta.set("scene", scene ?? SCENES.filter((x) => x.minute <= minute).at(-1)?.id ?? "S1");
     this.persistClock();
     this.onReload(`Story set to ${formatTime(this.clock.now())}`);
     this.services.ctx.events.emit("changed", ["ward", "alarms", "handover", "shift", "monitors", "clock"]);
     return this.status();
+  }
+
+  /**
+   * Prepares the moments of the story the presentation will show, in the background: each is
+   * replayed once in a separate database and kept as a snapshot, so goto() to that minute only
+   * restores it (tens of milliseconds) instead of replaying the night (about a second).
+   * The ward the app shows is not touched while this runs.
+   */
+  prepare(minutes: number[]): { preparing: number } {
+    const day = storyDay(new Date());
+    const wanted = [...new Set(minutes)]
+      .filter((m) => Number.isFinite(m) && m >= STORY_RANGE.min && m <= STORY_RANGE.max)
+      .slice(0, 20)
+      .filter((m) => !this.snapshots.has(snapshotKey(day, m)) && !this.queued.has(snapshotKey(day, m)));
+    for (const m of wanted) {
+      this.queued.add(snapshotKey(day, m));
+      this.queue.push({ day, minute: m });
+    }
+    this.drain();
+    return { preparing: this.queue.length };
+  }
+
+  private snapshots = new Map<string, string>();
+  private queued = new Set<string>();
+  private queue: { day: string; minute: number }[] = [];
+  private draining = false;
+  private snapshotDir: string | undefined;
+
+  private drain() {
+    if (this.draining) return;
+    this.draining = true;
+    const step = () => {
+      const job = this.queue.shift();
+      if (!job) {
+        this.draining = false;
+        return;
+      }
+      const key = snapshotKey(job.day, job.minute);
+      try {
+        if (!this.snapshots.has(key)) {
+          const db = new Db(":memory:");
+          try {
+            const clock = new SystemClock();
+            buildStory(createServices(db, clock), clock, job.minute, job.day);
+            this.keepSnapshot(job.day, job.minute, db);
+          } finally {
+            db.close();
+          }
+        }
+      } catch (err) {
+        console.warn(`Could not prepare story minute ${job.minute}:`, err);
+      } finally {
+        this.queued.delete(key);
+      }
+      // One moment at a time, so requests in between are answered.
+      setImmediate(step);
+    };
+    setImmediate(step);
+  }
+
+  private keepSnapshot(day: string, minute: number, db: Db) {
+    try {
+      if (!this.snapshotDir) {
+        this.snapshotDir = mkdtempSync(path.join(tmpdir(), "careflow-story-"));
+        const dir = this.snapshotDir;
+        process.once("exit", () => rmSync(dir, { recursive: true, force: true }));
+      }
+      const key = snapshotKey(day, minute);
+      const file = path.join(this.snapshotDir, `${key.replace(/[^0-9a-z-]/gi, "_")}.db`);
+      rmSync(file, { force: true });
+      db.snapshotTo(file);
+      this.snapshots.set(key, file);
+    } catch (err) {
+      console.warn("Could not keep a story snapshot:", err);
+    }
   }
 
   advance(minutes: number): DemoDto {

@@ -76,7 +76,7 @@ function TitleSlide() {
         </p>
         <div className="title-meta">
           <span>Jutta Swerts · Jelmar Vermeulen</span>
-          <span>Requirements Engineering for Information Systems · University of Fribourg · Assignment 2</span>
+          <span>Requirements Engineering for Information Systems · University of Fribourg · Assignment&nbsp;2</span>
         </div>
       </div>
       <div className="title-right" aria-hidden="true">

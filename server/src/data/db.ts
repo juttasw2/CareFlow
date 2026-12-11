@@ -86,6 +86,30 @@ export class Db {
     this.migrate();
   }
 
+  /** Writes a copy of the whole database to `file`. Only used by the demo mode to keep story snapshots. */
+  snapshotTo(file: string) {
+    this.sqlite.prepare("VACUUM INTO ?").run(file);
+  }
+
+  /**
+   * Replaces all data with a snapshot written by snapshotTo (demo mode only): the presentation
+   * restores a prepared moment of the story instead of replaying the night.
+   */
+  restoreFrom(file: string) {
+    this.reset();
+    this.sqlite.prepare("ATTACH DATABASE ? AS snap").run(file);
+    try {
+      this.sqlite.exec("PRAGMA foreign_keys = OFF;");
+      const tables = this.sqlite.prepare("SELECT name FROM snap.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[];
+      this.tx(() => {
+        for (const t of tables) this.sqlite.exec(`INSERT OR REPLACE INTO main."${t.name}" SELECT * FROM snap."${t.name}"`);
+      });
+    } finally {
+      this.sqlite.exec("PRAGMA foreign_keys = ON;");
+      this.sqlite.exec("DETACH DATABASE snap");
+    }
+  }
+
   /** Columns of a table, used by the data minimisation test (C5-NF3). */
   columns(table: string): string[] {
     return (this.sqlite.prepare(`PRAGMA table_info("${table}")`).all() as { name: string }[]).map((c) => c.name);
